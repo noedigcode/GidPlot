@@ -30,6 +30,9 @@ Subplot::Subplot(QCPAxisRect *axisRect, QWidget *parentWidget)
     xAxis = axisRect->axis(QCPAxis::atBottom);
     yAxis = axisRect->axis(QCPAxis::atLeft);
 
+    // Default zoom: vertical + horizontal
+    axisRect->setRangeZoom(Qt::Vertical | Qt::Horizontal);
+
     // Make legend items selectable
     mPlot->setInteraction(QCP::iSelectLegend, true);
 
@@ -47,6 +50,8 @@ Subplot::Subplot(QCPAxisRect *axisRect, QWidget *parentWidget)
         axisRect->insetLayout()->setMargins(QMargins(12, 12, 12, 12));
         legend->setLayer("legend");
     }
+    // Only legend items selectable, not entire legend
+    legend->setSelectableParts(QCPLegend::spItems);
 
     connect(mPlot, &QCustomPlot::mouseMove, this, &Subplot::onPlotMouseMove);
     connect(mPlot, &QCustomPlot::mousePress, this, &Subplot::onPlotMousePress);
@@ -149,54 +154,12 @@ void Subplot::onLegendItemRightClicked(QCPPlottableLegendItem *legendItem,
     GraphPtr graph = plottableGraphMap.value(plottable);
     if (!graph) { return; }
 
-    QMenu* menu = new QMenu();
-    connect(menu, &QMenu::aboutToHide, this, [=]() {
-        menu->deleteLater();
-    });
-
-    // Menu title simply displaying plot color and name
-    menu->addAction(PlotMenu::createColorIcon(plottable->pen().color()),
-                    plottable->name());
-
-    menu->addAction(QIcon("://edit"), "Rename",
-                    this, [this, graphWkPtr = graph.toWeakRef()]()
-    {
-        GraphPtr graph(graphWkPtr);
-        if (!graph) { return; }
-
-        bool ok;
-        QString name = QInputDialog::getText(mParentWidget, "Curve Name", "Name",
-                                             QLineEdit::Normal,
-                                             graph->name(), &ok);
-        if (!ok) { return; }
-        renameGraph(graph, name);
-    });
-    menu->addAction(QIcon("://color"), "Set Color",
-                    this, [this, graphWkPtr = graph.toWeakRef()]()
-    {
-        GraphPtr graph(graphWkPtr);
-        if (!graph) { return; }
-
-        QColor color = QColorDialog::getColor(graph->color(), mParentWidget);
-        if (!color.isValid()) { return; }
-
-        setGraphColor(graph, color);
-    });
-    menu->addAction(QIcon("://delete"), "Delete",
-                    this, [this, graphWkPtr = graph.toWeakRef()]()
-    {
-        GraphPtr graph(graphWkPtr);
-        if (!graph) { return; }
-
-        removeGraph(graph);
-    });
-
-    menu->popup(mPlot->mapToGlobal(pos));
+    showLegendMenu(pos, graph);
 }
 
-void Subplot::onLegendRightClicked(QCPLegend* /*legend*/, const QPoint& /*pos*/)
+void Subplot::onLegendRightClicked(QCPLegend* /*legend*/, const QPoint& pos)
 {
-    qDebug() << "Legend right-clicked";
+    showLegendMenu(pos);
 }
 
 void Subplot::onPlotSelectionChangedByUser()
@@ -574,13 +537,13 @@ void Subplot::keyEvent(QEvent *event)
         switch (keyEvent->key()) {
         case Qt::Key_Shift:
             if (!mEqualAxes) {
-                // Holding shift: vertical zoom
-                axisRect->setRangeZoom(Qt::Vertical);
+                // Holding shift: horizontal zoom
+                axisRect->setRangeZoom(Qt::Horizontal);
             }
             break;
         case Qt::Key_Control:
-            // Holding control: vertical + horizontal zoom
-            axisRect->setRangeZoom(Qt::Vertical | Qt::Horizontal);
+            // Holding control: vertical zoom
+            axisRect->setRangeZoom(Qt::Vertical );
             break;
         }
 
@@ -591,9 +554,9 @@ void Subplot::keyEvent(QEvent *event)
         case Qt::Key_Shift:
             // Intentional fall-through
         case Qt::Key_Control:
-            // Releasing: back to default horizontal zoom
+            // Releasing: back to default zoom
             if (!mEqualAxes) {
-                axisRect->setRangeZoom(Qt::Horizontal);
+                axisRect->setRangeZoom(Qt::Vertical | Qt::Horizontal);
             }
             break;
 
@@ -1189,6 +1152,70 @@ bool Subplot::legendMouseMove(QMouseEvent *event)
     }
 
     return replot;
+}
+
+void Subplot::showLegendMenu(const QPoint &pos, GraphPtr graph)
+{
+    QMenu* menu = new QMenu();
+    connect(menu, &QMenu::aboutToHide, this, [=]() {
+        menu->deleteLater();
+    });
+
+    if (graph) {
+
+        // Menu title simply displaying plot color and name
+        menu->addAction(PlotMenu::createColorIcon(graph->color()),
+                        graph->name());
+
+        menu->addAction(QIcon("://edit"), "Rename",
+                        this, [this, graphWkPtr = graph.toWeakRef()]()
+        {
+            GraphPtr graph(graphWkPtr);
+            if (!graph) { return; }
+
+            bool ok;
+            QString name = QInputDialog::getText(mParentWidget, "Curve Name", "Name",
+                                                 QLineEdit::Normal,
+                                                 graph->name(), &ok);
+            if (!ok) { return; }
+            renameGraph(graph, name);
+        });
+        menu->addAction(QIcon("://color"), "Set Color",
+                        this, [this, graphWkPtr = graph.toWeakRef()]()
+        {
+            GraphPtr graph(graphWkPtr);
+            if (!graph) { return; }
+
+            QColor color = QColorDialog::getColor(graph->color(), mParentWidget);
+            if (!color.isValid()) { return; }
+
+            setGraphColor(graph, color);
+        });
+        menu->addAction(QIcon("://delete"), "Delete",
+                        this, [this, graphWkPtr = graph.toWeakRef()]()
+        {
+            GraphPtr graph(graphWkPtr);
+            if (!graph) { return; }
+
+            removeGraph(graph);
+        });
+
+        menu->addSeparator();
+
+    }
+
+    menu->addAction("Hide Legend", this, [this]() {
+        // Disable legend auto-show if user changes setting
+        mAutoShowLegend = false;
+        mShowLegend = false;
+        legend->setVisible(false);
+    });
+
+    menu->addAction(QIcon("://properties"), "Properties", this, [this]() {
+        requestShowPlotProperties();
+    });
+
+    menu->popup(mPlot->mapToGlobal(pos));
 }
 
 void Subplot::updateLegendPlacement()

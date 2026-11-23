@@ -56,7 +56,6 @@ PlotWindow::PlotWindow(int tag, QWidget *parent) :
 
     ui->plot->setInteraction(QCP::iRangeDrag, true);
     ui->plot->setInteraction(QCP::iRangeZoom, true);
-    ui->plot->axisRect()->setRangeZoom(Qt::Horizontal);
     ui->plot->setInteraction(QCP::iSelectPlottables, true);
 
     ui->plot->addLayer("markers", ui->plot->layer("main"), QCustomPlot::limAbove);
@@ -239,25 +238,25 @@ void PlotWindow::syncDataTip(int linkGroup, int index)
 void PlotWindow::setupGuiForNormalPlot()
 {
     // Mouse/keyboard control info
-    ui->frame_info_ctrlWheelZoom->setVisible(true);
+    ui->frame_info_plotCtrlWheelZoom->setVisible(true);
     ui->frame_info_ldragPan->setVisible(true);
     ui->frame_info_rclickMenu->setVisible(true);
     ui->frame_info_rdragZoom->setVisible(true);
-    ui->frame_info_shiftWheelVzoom->setVisible(true);
-    ui->frame_info_wheelHzoom->setVisible(true);
-    ui->frame_info_wheelZoom->setVisible(false);
+    ui->frame_info_plotShiftWheelZoom->setVisible(true);
+    ui->frame_info_plotWheelZoom->setVisible(true);
+    ui->frame_info_mapWheelZoom->setVisible(false);
 }
 
 void PlotWindow::setupGuiForMap()
 {
     // Mouse/keyboard control info
-    ui->frame_info_ctrlWheelZoom->setVisible(false);
+    ui->frame_info_plotCtrlWheelZoom->setVisible(false);
     ui->frame_info_ldragPan->setVisible(true);
     ui->frame_info_rclickMenu->setVisible(true);
     ui->frame_info_rdragZoom->setVisible(false);
-    ui->frame_info_shiftWheelVzoom->setVisible(false);
-    ui->frame_info_wheelHzoom->setVisible(false);
-    ui->frame_info_wheelZoom->setVisible(true);
+    ui->frame_info_plotShiftWheelZoom->setVisible(false);
+    ui->frame_info_plotWheelZoom->setVisible(false);
+    ui->frame_info_mapWheelZoom->setVisible(true);
 
     // Image menu items
     ui->action_Copy_SVG->setVisible(false);

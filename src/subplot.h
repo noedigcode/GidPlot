@@ -184,6 +184,7 @@ private:
 
     bool posIsOnLegend(QPoint pos);
     bool legendMouseMove(QMouseEvent* event);
+    void showLegendMenu(const QPoint &pos, GraphPtr graph = nullptr);
 
     bool mFirstLegendPlacement = true;
     void updateLegendPlacement();

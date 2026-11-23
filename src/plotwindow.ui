@@ -264,7 +264,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QFrame" name="frame_info_wheelZoom">
+       <widget class="QFrame" name="frame_info_mapWheelZoom">
         <property name="styleSheet">
          <string notr="true">.QFrame {
 	border: 1px solid grey;
@@ -322,7 +322,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QFrame" name="frame_info_wheelHzoom">
+       <widget class="QFrame" name="frame_info_plotWheelZoom">
         <property name="styleSheet">
          <string notr="true">.QFrame {
 	border: 1px solid grey;
@@ -372,7 +372,7 @@
          <item>
           <widget class="QLabel" name="label_22">
            <property name="text">
-            <string>Zoom ↔</string>
+            <string>Zoom</string>
            </property>
           </widget>
          </item>
@@ -380,7 +380,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QFrame" name="frame_info_shiftWheelVzoom">
+       <widget class="QFrame" name="frame_info_plotShiftWheelZoom">
         <property name="styleSheet">
          <string notr="true">.QFrame {
 	border: 1px solid grey;
@@ -437,7 +437,7 @@
          <item>
           <widget class="QLabel" name="label_25">
            <property name="text">
-            <string>Zoom ↕</string>
+            <string>Zoom ↔</string>
            </property>
           </widget>
          </item>
@@ -445,7 +445,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QFrame" name="frame_info_ctrlWheelZoom">
+       <widget class="QFrame" name="frame_info_plotCtrlWheelZoom">
         <property name="styleSheet">
          <string notr="true">.QFrame {
 	border: 1px solid grey;
@@ -502,7 +502,7 @@
          <item>
           <widget class="QLabel" name="label_12">
            <property name="text">
-            <string>Zoom</string>
+            <string>Zoom ↕</string>
            </property>
           </widget>
          </item>
@@ -532,7 +532,7 @@
      <x>0</x>
      <y>0</y>
      <width>800</width>
-     <height>30</height>
+     <height>26</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuWindow">
