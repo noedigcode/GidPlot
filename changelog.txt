@@ -1,6 +1,25 @@
 Gid~Plot Changelog
 ==================
 
+[0.2.5] - 2026-11-23
+--------------------
+
+Added
+
+- Add Hide Legend and Properties entries to plot legend context menu.
+
+Changed
+
+- Default plot mouse wheel action is now horizontal + vertical zoom. Holding
+  shift zooms horizontally and holding ctrl zooms vertically.
+- Plot legend no longer selectable, only its items.
+
+Fixed
+
+- Fix hang when creating a new plot with coordinates with very large values.
+- Fix plot dragging and right-clicking acting on legend even when it was not visible.
+
+
 [0.2.4] - 2026-11-19
 --------------------
 
