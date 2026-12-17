@@ -33,6 +33,8 @@ TableWidget::TableWidget(QWidget *parent) :
 {
     ui->setupUi(this);
 
+    setupDeriveColumnDialog();
+
     ui->tabWidget->setCurrentWidget(ui->tab_plot);
     updateButtonsEnabled();
 
@@ -372,6 +374,29 @@ Range TableWidget::getRange()
     }
 }
 
+void TableWidget::setupDeriveColumnDialog()
+{
+    connect(&mDeriveColumnDialog, &DeriveColumnDialog::addedNewColumn,
+            this, &TableWidget::onNewColumnAdded);
+}
+
+void TableWidget::onNewColumnAdded(int index)
+{
+    if (!mCsv) { return; }
+    MatrixPtr mat = mCsv->matrix;
+
+    QString heading = mat->heading(index);
+    ui->comboBox_cols_x->addItem(heading);
+    ui->treeWidget_cols_y->addTopLevelItem(new QTreeWidgetItem({heading}));
+
+    // Table widget
+    QTableWidget* w = ui->tableWidget;
+    w->setColumnCount(mat->colCount());
+    w->setHorizontalHeaderLabels(mat->getHeadingsForExistingColumns());
+
+    loadVisibleRows();
+}
+
 void TableWidget::on_toolButton_errors_value_prev_clicked()
 {
     showNextError(ValueError, false);
@@ -471,5 +496,13 @@ void TableWidget::on_action_Logic_Stacked_Plot_triggered()
 void TableWidget::on_action_Map_Plot_triggered()
 {
     emitMapPlot(true);
+}
+
+void TableWidget::on_pushButton_deriveNewColumn_clicked()
+{
+    int col = ui->tableWidget->currentColumn();
+    if (col == -1) { return; }
+
+    mDeriveColumnDialog.show(mCsv, col);
 }
 

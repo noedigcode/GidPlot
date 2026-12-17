@@ -60,6 +60,8 @@ public:
     void addCsvLine(const QByteArrayList &textValues);
     void addRow(QVector<double> values);
 
+    void addColumn(QVector<double> values, QString heading);
+
     bool colValid(int column);
 
     bool convertToBool(const QByteArray &data, bool defaultValue, bool* ok = nullptr);

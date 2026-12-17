@@ -31,6 +31,7 @@ include(src/QGeoView/QGeoView.pri)
 
 SOURCES += \
     src/CsvImportDialog.cpp \
+    src/DeriveColumnDialog.cpp \
     src/LinkDialog.cpp \
     src/MapPlot.cpp \
     src/MarkerEditDialog.cpp \
@@ -61,6 +62,7 @@ SOURCES += \
 
 HEADERS += \
     src/CsvImportDialog.h \
+    src/DeriveColumnDialog.h \
     src/LinkDialog.h \
     src/MapPlot.h \
     src/MarkerEditDialog.h \
@@ -93,6 +95,7 @@ HEADERS += \
 
 FORMS += \
     src/CsvImportDialog.ui \
+    src/DeriveColumnDialog.ui \
     src/LinkDialog.ui \
     src/MarkerEditDialog.ui \
     src/PlotPropertiesDialog.ui \

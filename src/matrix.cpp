@@ -140,6 +140,31 @@ void Matrix::addRow(QVector<double> values)
     addRow(values2);
 }
 
+void Matrix::addColumn(QVector<double> values, QString heading)
+{
+    mHeadings.append(heading);
+
+    int newRowCount = qMax(rowCount(), values.size());
+
+    // Add new column
+    mDataCols.append(values);
+    mMetaDataCols.append(QVector<MetaData>(values.size()));
+
+    // Backfill rows with missing values, if any
+    for (int icol = 0; icol < colCount(); ++icol) {
+        QVector<double>& col = mDataCols[icol];
+        if (col.size() < newRowCount) {
+            int n = newRowCount - col.size();
+            double backfillValue = col.value(col.size() - 1);
+            col.append(QVector<double>(n, backfillValue));
+            MetaData m;
+            m.errorStrings.append("Insufficient rows when additional column was added. Previous row value used.");
+            mMetaDataCols[icol].append(QVector<MetaData>(n, m));
+        }
+
+    }
+}
+
 void Matrix::addRow(QVector<Value> values)
 {
     // +1 as first column is index

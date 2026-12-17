@@ -22,6 +22,7 @@
 #define TABLEWIDGET_H
 
 #include "csv.h"
+#include "DeriveColumnDialog.h"
 
 #include <QMenu>
 #include <QWidget>
@@ -72,6 +73,8 @@ private slots:
 
     void on_action_Map_Plot_triggered();
 
+    void on_pushButton_deriveNewColumn_clicked();
+
 private:
     Ui::TableWidget *ui;
 
@@ -110,6 +113,12 @@ private:
     Range allRange;
     void addRangeToComboBoxAndMap(RangePtr range);
     Range getRange();
+
+private:
+    DeriveColumnDialog mDeriveColumnDialog;
+    void setupDeriveColumnDialog();
+private slots:
+    void onNewColumnAdded(int index);
 };
 
 #endif // TABLEWIDGET_H
