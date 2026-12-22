@@ -534,7 +534,8 @@ void TableWidget::on_toolButton_x_format_clicked()
     if (colIndex < 0) { return; }
 
     if (!mCsv) { return; }
-    mFormatDialog.show(mCsv, colIndex, mColFormatMap.value(colIndex));
+    mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
+                       mCsv->matrix->dataColumn(colIndex, 0, 10));
 }
 
 void TableWidget::setupFormatDialog()
@@ -567,9 +568,19 @@ void TableWidget::on_comboBox_cols_x_currentIndexChanged(int /*index*/)
 
 void TableWidget::on_pushButton_setColumnFormat_clicked()
 {
-    int colIndex = ui->tableWidget->currentColumn();
-
     if (!mCsv) { return; }
-    mFormatDialog.show(mCsv, colIndex, mColFormatMap.value(colIndex));
+
+    QList<QTableWidgetSelectionRange> ranges = ui->tableWidget->selectedRanges();
+    if (ranges.isEmpty()) { return; }
+
+    QTableWidgetSelectionRange range = ranges.first();
+    int colIndex = range.leftColumn();
+
+    // For sample values given to the dialog to display, use a limited number
+    // of rows from the selection start.
+    int firstRow = range.topRow();
+
+    mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
+                       mCsv->matrix->dataColumn(colIndex, firstRow, 10));
 }
 

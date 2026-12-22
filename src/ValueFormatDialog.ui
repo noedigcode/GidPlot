@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Axis Value Format</string>
+   <string>Value Format</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_5">
    <item>

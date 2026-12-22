@@ -16,10 +16,13 @@ ValueFormatDialog::~ValueFormatDialog()
     delete ui;
 }
 
-void ValueFormatDialog::show(CsvPtr csv, int colIndex, ValueFormat format)
+void ValueFormatDialog::show(int colIndex, ValueFormat format,
+                             QVector<double> sampleValues)
 {
-    mCsv = csv;
+    mSampleValues = sampleValues;
     mColIndex = colIndex;
+
+    blockGuiUpdates = true;
 
     fillDefaults();
 
@@ -52,6 +55,9 @@ void ValueFormatDialog::show(CsvPtr csv, int colIndex, ValueFormat format)
         break;
     }
 
+    blockGuiUpdates = false;
+    guiChangedUpdateSamples();
+
     QDialog::show();
 }
 
@@ -61,6 +67,32 @@ void ValueFormatDialog::on_pushButton_cancel_clicked()
 }
 
 void ValueFormatDialog::on_pushButton_apply_clicked()
+{
+    emit setFormat(mColIndex, formatFromGui());
+
+    hide();
+}
+
+void ValueFormatDialog::setupComboBox()
+{
+    QComboBox* cb = ui->comboBox_type;
+    cb->clear();
+    cb->addItems({
+        "Plain Value",
+        "Date/Time",
+        "Time (Relative)"
+    });
+}
+
+void ValueFormatDialog::fillDefaults()
+{
+    ui->spinBox_significantDigits->setValue(6);
+    ui->spinBox_fixed->setValue(3);
+    ui->comboBox_dateTime_format->setCurrentIndex(0);
+    ui->comboBox_time_format->setCurrentIndex(0);
+}
+
+ValueFormat ValueFormatDialog::formatFromGui()
 {
     ValueFormat f;
     if (ui->comboBox_type->currentIndex() == CBPlainValue) {
@@ -94,29 +126,47 @@ void ValueFormatDialog::on_pushButton_apply_clicked()
         f.valueInMs = ui->radioButton_time_ms->isChecked();
 
     }
-
-    emit setFormat(mColIndex, f);
-
-    hide();
+    return f;
 }
 
-void ValueFormatDialog::setupComboBox()
+void ValueFormatDialog::guiChangedUpdateSamples()
 {
-    QComboBox* cb = ui->comboBox_type;
-    cb->clear();
-    cb->addItems({
-        "Plain Value",
-        "Date/Time",
-        "Time (Relative)"
-    });
-}
+    if (blockGuiUpdates) { return; }
 
-void ValueFormatDialog::fillDefaults()
-{
-    ui->spinBox_significantDigits->setValue(6);
-    ui->spinBox_fixed->setValue(3);
-    ui->comboBox_dateTime_format->setCurrentIndex(0);
-    ui->comboBox_time_format->setCurrentIndex(0);
+    mFormatter.setFormat(formatFromGui());
+
+    // Update formatted samples
+
+    int nsamples = mSampleValues.size();
+    for (int i = 0; i < nsamples; i++) {
+        QString text = mFormatter.formatted(mSampleValues[i]);
+        if (mFormattedSamples.size() <= i) {
+            mFormattedSamples.append(text);
+        } else {
+            mFormattedSamples.replace(i, text);
+        }
+    }
+    // Remove excess formatted samples
+    int nf = mFormattedSamples.size();
+    for (int i = nsamples; i < nf; i++) {
+        mFormattedSamples.takeLast();
+    }
+
+    // Update GUI
+    for (int i = 0; i < mFormattedSamples.size(); i++) {
+        QString text = mFormattedSamples[i];
+        if (ui->listWidget_sampleOutput->count() <= i) {
+            ui->listWidget_sampleOutput->addItem(text);
+        } else {
+            ui->listWidget_sampleOutput->item(i)->setText(text);
+        }
+    }
+    // Remove excess items
+    nf = mFormattedSamples.size();
+    for (int i = nf; i < ui->listWidget_sampleOutput->count(); i++) {
+        delete ui->listWidget_sampleOutput->item(
+                    ui->listWidget_sampleOutput->count() - 1);
+    }
 }
 
 void ValueFormatDialog::on_comboBox_type_currentIndexChanged(int index)
@@ -128,5 +178,63 @@ void ValueFormatDialog::on_comboBox_type_currentIndexChanged(int index)
     } else if (index == CBTimeRelative) {
         ui->stackedWidget->setCurrentWidget(ui->page_time);
     }
+
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_significantDigits_toggled(bool /*checked*/)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_spinBox_significantDigits_valueChanged(int /*value*/)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_fixed_toggled(bool /*checked*/)
+{
+    guiChangedUpdateSamples();
+}
+
+
+void ValueFormatDialog::on_spinBox_fixed_valueChanged(int /*value*/)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_shortestDouble_toggled(bool checked)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_dateTime_seconds_toggled(bool checked)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_dateTime_ms_toggled(bool checked)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_comboBox_dateTime_format_currentTextChanged(const QString &text)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_time_seconds_toggled(bool checked)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_radioButton_time_ms_toggled(bool checked)
+{
+    guiChangedUpdateSamples();
+}
+
+void ValueFormatDialog::on_comboBox_time_format_currentTextChanged(const QString &text)
+{
+    guiChangedUpdateSamples();
 }
 
