@@ -103,14 +103,60 @@ ValueFormat ValueFormat::timeRelative(QString formatString)
     return f;
 }
 
-ValueFormatter::ValueFormatter(ValueFormat format) : mFormat(format)
+QString ValueFormat::timeRelativeFromDateTimeFormat(QString formatString)
 {
+    QStringList dayTime;
+    if (formatString.contains("d")) {
+        dayTime.append("%d");
+    }
+
+    QStringList hms;
+    if (formatString.contains("h", Qt::CaseInsensitive)) {
+        hms.append("%h");
+    }
+    if (formatString.contains("m")) {
+        hms.append("%m");
+    }
+    if (formatString.contains("s")) {
+        hms.append("%s");
+    }
+    QString timeStr = hms.join(':');
+
+    QStringList time;
+    if (!timeStr.isEmpty()) { time.append(timeStr); }
+    if (formatString.contains("z")) {
+        time.append("%z");
+    }
+    timeStr = time.join('.');
+
+    if (!timeStr.isEmpty()) {
+        dayTime.append(timeStr);
+    }
+
+    timeStr = dayTime.join(' ');
+    return timeStr;
+}
+
+ValueFormatter::ValueFormatter(ValueFormat format)
+{
+    setFormat(format);
+}
+
+void ValueFormatter::setFormat(ValueFormat format)
+{
+    mFormat = format;
+
     timeTicker.setTimeFormat(mFormat.formatString);
     timeTicker.valueInMs = format.valueInMs;
 
     dateTimeTicker.setDateTimeSpec(Qt::UTC);
     dateTimeTicker.setDateTimeFormat(mFormat.formatString);
     dateTimeTicker.valueInMs = format.valueInMs;
+}
+
+ValueFormat ValueFormatter::format()
+{
+    return mFormat;
 }
 
 QString ValueFormatter::formatted(double value)

@@ -27,8 +27,14 @@ Subplot::Subplot(QCPAxisRect *axisRect, QWidget *parentWidget)
     : Plot{parentWidget}, axisRect(axisRect)
 {
     mPlot = axisRect->parentPlot();
+
     xAxis = axisRect->axis(QCPAxis::atBottom);
+    connect(xAxis, QOverload<const QCPRange &>::of(&QCPAxis::rangeChanged),
+            this, &Subplot::onAxisRangesChanged);
+
     yAxis = axisRect->axis(QCPAxis::atLeft);
+    connect(yAxis, QOverload<const QCPRange &>::of(&QCPAxis::rangeChanged),
+            this, &Subplot::onAxisRangesChanged);
 
     // Default zoom: vertical + horizontal
     axisRect->setRangeZoom(Qt::Vertical | Qt::Horizontal);
@@ -264,8 +270,8 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol,
     setGraphColorNoUpdate(graph, pen.color());
     graph->csv = csv;
     graph->range = range;
-    graph->xFormat = colFormats.value(ixcol);
-    graph->yFormat = colFormats.value(iycol);
+    graph->xFormatter.setFormat(colFormats.value(ixcol));
+    graph->yFormatter.setFormat(colFormats.value(iycol));
     graph->xstats = xstats;
     graph->ystats = ystats;
     mGraphs.append(graph);
@@ -283,20 +289,42 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol,
         graph->grid.insert(QPointF(x[i], y[i]), i);
     }
 
-    // Y axis ticks: per-signal ticks for stacked, range otherwise.
-    if (stack) {
-        if (!mYaxisTicker) {
-            // Y axis ticker has not been created yet. Create it now.
-            mYaxisTicker.reset(new QCPAxisTickerText);
-            yAxis->setTicker(mYaxisTicker);
-            yAxis->setSubTicks(false);
+    // Set up y-axis format and ticker if this is the first or only graph
+    if (mGraphs.count() == 1) {
+        if (colFormats.contains(iycol)) {
+            yAxisFormatter.setFormat(colFormats.value(iycol));
         }
+        // If stacked, y-axis uses text ticks for each graph.
+        // Othewise, it uses a ticker corresponding to the format.
+        if (stack) {
+            if (!mYaxisStackedTicker) {
+                // Y axis ticker has not been created yet. Create it now.
+                mYaxisStackedTicker.reset(new QCPAxisTickerText);
+                yAxis->setTicker(mYaxisStackedTicker);
+                yAxis->setSubTicks(false);
+            }
+        } else {
+            if (mYaxisStackedTicker) {
+                // Not stacking. Remove previous y axis ticker.
+                mYaxisStackedTicker.reset();
+            }
+            yAxis->setTicker(axisTickerFromFormat(yAxisFormatter.format()));
+            xAxis->setNumberFormat(QChar(yAxisFormatter.format().qstringFormatChar()));
+            xAxis->setNumberPrecision(yAxisFormatter.format().qstringAccuracyValue());
+        }
+    }
+    // Add new graph to ticker if stacked
+    if (stack && mYaxisStackedTicker) {
         addGraphYaxisTicker(graph, name);
-    } else {
-        if (mYaxisTicker) {
-            // Not stacking. Remove previous y axis ticker.
-            yAxis->setTicker(QSharedPointer<QCPAxisTicker>(new QCPAxisTicker));
-            mYaxisTicker.reset();
+    }
+
+    // Set axis tickers according to format if this is the first or only graph.
+    if (mGraphs.count() == 1) {
+        if (colFormats.contains(ixcol)) {
+            xAxisFormatter.setFormat(colFormats.value(ixcol));
+            xAxis->setTicker(axisTickerFromFormat(xAxisFormatter.format()));
+            xAxis->setNumberFormat(QChar(xAxisFormatter.format().qstringFormatChar()));
+            xAxis->setNumberPrecision(xAxisFormatter.format().qstringAccuracyValue());
         }
     }
 
@@ -316,25 +344,8 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol,
         // Queue show all to give subplot a chance to be set up and displayed.
         QMetaObject::invokeMethod(this, [=]() { showAll(); }, Qt::QueuedConnection);
 
-        connect(xAxis,
-                QOverload<const QCPRange &>::of(&QCPAxis::rangeChanged),
-                this, &Subplot::onAxisRangesChanged);
-        connect(yAxis,
-                QOverload<const QCPRange &>::of(&QCPAxis::rangeChanged),
-                this, &Subplot::onAxisRangesChanged);
-
     } else {
         queueReplot();
-    }
-
-    // Set x-axis ticker according to format if this is the first or only graph.
-    if (mGraphs.count() == 1) {
-        if (colFormats.contains(ixcol)) {
-            ValueFormat f = colFormats.value(ixcol);
-            xAxis->setTicker(axisTickerFromFormat(f));
-            xAxis->setNumberFormat(QChar(f.qstringFormatChar()));
-            xAxis->setNumberPrecision(f.qstringAccuracyValue());
-        }
     }
 }
 
@@ -430,8 +441,8 @@ void Subplot::removeGraph(GraphPtr graph)
     // Remove y-axis ticker if stacked
     if (mStacked) {
         if (mGraphYaxisTickerPosMap.contains(graph)) {
-            if (mYaxisTicker) {
-                mYaxisTicker->ticks().remove(mGraphYaxisTickerPosMap.value(graph));
+            if (mYaxisStackedTicker) {
+                mYaxisStackedTicker->ticks().remove(mGraphYaxisTickerPosMap.value(graph));
             }
             mGraphYaxisTickerPosMap.remove(graph);
         }
@@ -563,8 +574,8 @@ void Subplot::syncDataTip(int index)
     double y = dataTipGraph->datay(index);
     mPlotCrosshair->position->setCoords(x, y);
     mPlotCrosshair->text = QString("%1, %2 [%3]")
-            .arg(ValueFormatter(dataTipGraph->xFormat).formatted(x))
-            .arg(ValueFormatter(dataTipGraph->yFormat).formatted(y))
+            .arg(dataTipGraph->xFormatter.formatted(x))
+            .arg(dataTipGraph->yFormatter.formatted(y))
             .arg(index);
     queueReplot();
 }
@@ -669,12 +680,12 @@ void Subplot::updateGraphYaxisTickerPos(GraphPtr graph)
 {
     // Remove existing and get name
     if (!mGraphYaxisTickerPosMap.contains(graph)) { return; }
-    if (!mYaxisTicker) { return; }
+    if (!mYaxisStackedTicker) { return; }
 
     double tickerPos = mGraphYaxisTickerPosMap.value(graph);
     QString name;
-    if (mYaxisTicker->ticks().contains(tickerPos)) {
-        name = mYaxisTicker->ticks().take(tickerPos);
+    if (mYaxisStackedTicker->ticks().contains(tickerPos)) {
+        name = mYaxisStackedTicker->ticks().take(tickerPos);
     }
 
     addGraphYaxisTicker(graph, name);
@@ -685,16 +696,16 @@ void Subplot::addGraphYaxisTicker(GraphPtr graph, QString name)
     double tickerPos = (graph->ystats.max - graph->ystats.min) / 2
             + graph->ystats.min;
 
-    mYaxisTicker->addTick(tickerPos, name);
+    mYaxisStackedTicker->addTick(tickerPos, name);
     mGraphYaxisTickerPosMap.insert(graph, tickerPos);
 }
 
 void Subplot::renameGraphYaxisTicker(GraphPtr graph, QString name)
 {
-    if (!mYaxisTicker) { return; }
+    if (!mYaxisStackedTicker) { return; }
     if (!mGraphYaxisTickerPosMap.contains(graph)) { return; }
 
-    mYaxisTicker->ticks()[mGraphYaxisTickerPosMap.value(graph)] = name;
+    mYaxisStackedTicker->ticks()[mGraphYaxisTickerPosMap.value(graph)] = name;
 }
 
 bool Subplot::plotCrosshairVisible()
@@ -918,8 +929,8 @@ void Subplot::onActionCopyCurveCoordinateTriggered()
     if (!closest.valid) { return; }
 
     QGuiApplication::clipboard()->setText(QString("%1, %2")
-                                          .arg(coordValToString(closest.coord.x()))
-                                          .arg(coordValToString(closest.coord.y())));
+                        .arg(graph->xFormatter.formatted(closest.coord.x()))
+                        .arg(graph->yFormatter.formatted(closest.coord.y())));
 }
 
 void Subplot::onActionCopyCurveIndexTriggered()
@@ -937,15 +948,11 @@ void Subplot::onActionCopyCurveIndexTriggered()
 
 void Subplot::onActionCopyMouseCoordinateTriggered()
 {
-    GraphPtr graph = dataTipGraph;
-    if (!graph) { graph = mGraphs.value(0); }
-    if (!graph) { return; }
-
     QPointF coord = pixelPosToCoord(mouse.lastMovePos);
 
     QGuiApplication::clipboard()->setText(QString("%1, %2")
-                                          .arg(coordValToString(coord.x()))
-                                          .arg(coordValToString(coord.y())));
+                            .arg(xAxisFormatter.formatted(coord.x()))
+                            .arg(yAxisFormatter.formatted(coord.y())));
 }
 
 void Subplot::onActionPlaceMarkerOnCurveTriggered()
@@ -964,6 +971,8 @@ void Subplot::onActionPlaceMarkerOnCurveTriggered()
     marker->datasetName = graph->name();
     marker->dataIndex = closest.dataIndex;
     marker->text = "X: $x\nY: $y\nIndex: $i";
+    marker->xFormatter.setFormat(graph->xFormatter.format());
+    marker->yFormatter.setFormat(graph->yFormatter.format());
     updateMarkerText(marker);
     updateMarkerArrow(marker);
 
@@ -977,6 +986,8 @@ void Subplot::onActionPlaceMarkerAtMouseTriggered()
     MarkerPtr marker = addMarker(coord, coord);
 
     marker->text = "X: $x\nY: $y";
+    marker->xFormatter.setFormat(xAxisFormatter.format());
+    marker->yFormatter.setFormat(yAxisFormatter.format());
     updateMarkerText(marker);
     updateMarkerArrow(marker);
 
@@ -991,11 +1002,13 @@ void Subplot::onActionPasteMarkerTriggered()
 
     QPointF screenCoord;
     QPointF dataCoord;
+    bool pastedOnGraph = true;
     int index = Plot::copiedMarkerData.dataIndex - dataTipGraph->range.start;
     if ((index >= 0) && (index < dataTipGraph->dataCount())) {
         // Valid index
         screenCoord = dataTipGraph->coord(index);
         dataCoord = dataTipGraph->dataCoordFromScreen(screenCoord);
+        pastedOnGraph = true;
     } else {
         // Invalid index. See if it makes sense pasting the marker using coordinates.
         QRectF rect = Plot::bounds;
@@ -1023,6 +1036,7 @@ void Subplot::onActionPasteMarkerTriggered()
             screenCoord = QPointF(Plot::copiedMarkerData.sourceX,
                                   Plot::copiedMarkerData.sourceY);
             dataCoord = screenCoord;
+            pastedOnGraph = false;
         } else {
             return;
         }
@@ -1033,6 +1047,13 @@ void Subplot::onActionPasteMarkerTriggered()
     marker->datasetName = graph->name();
     marker->dataIndex = Plot::copiedMarkerData.dataIndex;
     marker->text = Plot::copiedMarkerData.text;
+    if (pastedOnGraph) {
+        marker->xFormatter.setFormat(graph->xFormatter.format());
+        marker->yFormatter.setFormat(graph->yFormatter.format());
+    } else {
+        marker->xFormatter.setFormat(xAxisFormatter.format());
+        marker->yFormatter.setFormat(yAxisFormatter.format());
+    }
     updateMarkerText(marker);
     updateMarkerArrow(marker);
 
@@ -1098,10 +1119,8 @@ bool Subplot::plotMouseMove(QMouseEvent *event)
                     - mCurrentMeasure->a->dataCoord;
             mCurrentMeasure->b->text = QString("%1 B\n$x, $y\ndx: %2, dy: %3")
                     .arg(mCurrentMeasure->tag)
-                    /* Note: use default double to text conversion, (i.e. 'g', 6)
-                     * for delta values as this seems more applicable. */
-                    .arg(delta.x())
-                    .arg(delta.y());
+                    .arg(mMeasureDeltaXFormatter.formatted(delta.x()))
+                    .arg(mMeasureDeltaYFormatter.formatted(delta.y()));
             updateMarkerText(mCurrentMeasure->b);
             updateMarkerArrow(mCurrentMeasure->b);
 
@@ -1121,13 +1140,8 @@ bool Subplot::plotMouseMove(QMouseEvent *event)
             if (mMouseCrosshair->visible()) {
                 mMouseCrosshair->position->setCoords(mouseCoord);
 
-                // Show decimal digits based on the digits that can be represented
-                // per pixel for each axis.
-                QString x = QString::number(mouseCoord.x(), 'f',
-                                            decimalsAt(xAxis, mouseCoord.x()));
-                QString y = QString::number(mouseCoord.y(), 'f',
-                                            decimalsAt(yAxis, mouseCoord.y()));
-
+                QString x = xAxisFormatter.formatted(mouseCoord.x());
+                QString y = yAxisFormatter.formatted(mouseCoord.y());
 
                 if (mStacked) {
                     // If stacked, don't show Y position in mouse crosshair as
@@ -1525,11 +1539,11 @@ bool Subplot::markerRightClick(QPoint pos)
         MarkerPtr m(mWptr);
         if (!m) { return; }
 
-        // Copy coordinate to OS clipboard
+        // Copy marker coordinate to OS clipboard
         QGuiApplication::clipboard()->setText(
                     QString("%1, %2")
-                    .arg(coordValToString(m->dataCoord.x()))
-                    .arg(coordValToString(m->dataCoord.y())));
+                    .arg(m->xFormatter.formatted(m->dataCoord.x()))
+                    .arg(m->yFormatter.formatted(m->dataCoord.y())));
     });
 
     QAction* measureAction = menu->addAction(QIcon("://measure"),
@@ -1544,6 +1558,8 @@ bool Subplot::markerRightClick(QPoint pos)
 
         QString btext = QString("%1 B\n$lat, $lon").arg(meas->tag);
         MarkerPtr b = newMeasureMarker(a->screenCoord, btext);
+        b->xFormatter.setFormat(a->xFormatter.format());
+        b->yFormatter.setFormat(a->yFormatter.format());
 
         meas->a = a;
         meas->b = b;
@@ -1608,8 +1624,8 @@ void Subplot::updateMarkerText(MarkerPtr marker)
 {
     QString text = marker->text;
     text.replace("$i", QString::number(marker->dataIndex));
-    text.replace("$x", coordValToString(marker->dataCoord.x()));
-    text.replace("$y", coordValToString(marker->dataCoord.y()));
+    text.replace("$x", marker->xFormatter.formatted(marker->dataCoord.x()));
+    text.replace("$y", marker->yFormatter.formatted(marker->dataCoord.y()));
     text.replace("$name", marker->datasetName);
     text.replace("$$", "$");
     marker->textItem->setText(text);
@@ -1661,6 +1677,22 @@ void Subplot::deleteMarker(MarkerPtr marker)
     mPlot->replot();
 }
 
+void Subplot::setMeasureDeltaFormatter(ValueFormatter *formatter,
+                                       ValueFormat sourceFormat)
+{
+    if (sourceFormat.format == ValueFormat::DateTime) {
+        // Create a time formatter with similar format from the DateTime formatter
+        // for representing the delta time.
+        ValueFormat f = ValueFormat::timeRelative(
+                    ValueFormat::timeRelativeFromDateTimeFormat(
+                        sourceFormat.formatString));
+        f.valueInMs = sourceFormat.valueInMs;
+        formatter->setFormat(f);
+    } else {
+        formatter->setFormat(sourceFormat);
+    }
+}
+
 Subplot::MarkerPtr Subplot::newMeasureMarker(QPointF screenCoord, QString text)
 {
     QPointF dataCoord;
@@ -1671,6 +1703,13 @@ Subplot::MarkerPtr Subplot::newMeasureMarker(QPointF screenCoord, QString text)
     }
     MarkerPtr m = addMarker(screenCoord, dataCoord);
     m->text = text;
+    if (dataTipGraph) {
+        m->xFormatter.setFormat(dataTipGraph->xFormatter.format());
+        m->yFormatter.setFormat(dataTipGraph->yFormatter.format());
+    } else {
+        m->xFormatter.setFormat(xAxisFormatter.format());
+        m->yFormatter.setFormat(yAxisFormatter.format());
+    }
     updateMarkerText(m);
     updateMarkerArrow(m);
     m->plotMarker->showCircle = false;
@@ -1685,6 +1724,13 @@ void Subplot::startMeasure(MeasurePtr meas)
         // Busy with a measure. End it before starting a new one.
         clearCurrentMeasure();
     }
+
+    // Set the measure delta formatters using the start measure as a base, but
+    // adapting it if needed to represent delta values.
+    setMeasureDeltaFormatter(&mMeasureDeltaXFormatter,
+                             meas->a->xFormatter.format());
+    setMeasureDeltaFormatter(&mMeasureDeltaYFormatter,
+                             meas->a->yFormatter.format());
 
     Plot::plotMenu.setMeasureActionStarted();
 
@@ -1740,8 +1786,8 @@ bool Subplot::updatePlotCrosshair(QPoint mousePos)
         } else if (closest.valid) {
             mPlotCrosshair->position->setCoords(closest.coord);
             mPlotCrosshair->text = QString("%1, %2 [%3]")
-                    .arg(ValueFormatter(dataTipGraph->xFormat).formatted(closest.coord.x()))
-                    .arg(ValueFormatter(dataTipGraph->yFormat).formatted(
+                    .arg(dataTipGraph->xFormatter.formatted(closest.coord.x()))
+                    .arg(dataTipGraph->yFormatter.formatted(
                              dataTipGraph->dataYFromScreen(closest.coord.y())))
                     .arg(closest.dataIndex);
             emit dataTipChanged(link->group,

@@ -32,12 +32,18 @@ public:
     static ValueFormat plainValueShortestDouble();
     static ValueFormat dateTime(QString formatString);
     static ValueFormat timeRelative(QString formatString);
+
+    static QString timeRelativeFromDateTimeFormat(QString formatString);
 };
 
 class ValueFormatter
 {
 public:
+    ValueFormatter() {}
     ValueFormatter(ValueFormat format);
+
+    void setFormat(ValueFormat format);
+    ValueFormat format();
 
     QString formatted(double value);
 

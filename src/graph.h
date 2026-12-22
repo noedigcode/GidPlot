@@ -105,8 +105,8 @@ public:
 
     CsvPtr csv;
     Range range;
-    ValueFormat xFormat;
-    ValueFormat yFormat;
+    ValueFormatter xFormatter;
+    ValueFormatter yFormatter;
 
     Matrix::VectorStats xstats;
     Matrix::VectorStats ystats;

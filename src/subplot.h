@@ -50,6 +50,8 @@ public:
         int dataIndex = -1;
         QPointF screenCoord;
         QPointF dataCoord;
+        ValueFormatter xFormatter;
+        ValueFormatter yFormatter;
         PlotMarkerItem* plotMarker = nullptr;
         QCPItemText* textItem = nullptr;
         QCPItemLine* arrow = nullptr;
@@ -105,8 +107,10 @@ private:
     QCustomPlot* mPlot = nullptr;
     QCPAxisRect* axisRect = nullptr;
     QCPAxis* xAxis = nullptr;
+    ValueFormatter xAxisFormatter;
     QCPAxis* yAxis = nullptr;
-    QSharedPointer<QCPAxisTickerText> mYaxisTicker;
+    ValueFormatter yAxisFormatter;
+    QSharedPointer<QCPAxisTickerText> mYaxisStackedTicker;
     QMap<GraphPtr, double> mGraphYaxisTickerPosMap;
     bool mStacked = false; // Plot contains stacked logic graphs
     double graphStackOffset(int index);
@@ -237,6 +241,9 @@ private:
 
     QList<MeasurePtr> mMeasures;
     MeasurePtr mCurrentMeasure;
+    ValueFormatter mMeasureDeltaXFormatter;
+    ValueFormatter mMeasureDeltaYFormatter;
+    void setMeasureDeltaFormatter(ValueFormatter* formatter, ValueFormat sourceFormat);
     MarkerPtr newMeasureMarker(QPointF screenCoord, QString text);
     void startMeasure(MeasurePtr meas);
     void clearCurrentMeasure();
