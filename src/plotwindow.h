@@ -28,6 +28,7 @@
 #include "csv.h"
 #include "subplot.h"
 #include "utils.h"
+#include "valueformat.h"
 
 #include "QCustomPlot/qcustomplot.h"
 
@@ -59,8 +60,10 @@ public:
     QList<SubplotPtr> subplots();
     MapPlotPtr mapPlot();
     QSize plotWidgetSize();
-    void plotData(CsvPtr csv, int ixcol, int iycol, Range range, bool stacked);
-    void plotData(SubplotPtr subplot, CsvPtr csv, int ixcol, int iycol, Range range, bool stacked);
+    void plotData(CsvPtr csv, int ixcol, int iycol,
+                  QMap<int, ValueFormat> colFormats, Range range, bool stacked);
+    void plotData(SubplotPtr subplot, CsvPtr csv, int ixcol, int iycol,
+                  QMap<int, ValueFormat> colFormats, Range range, bool stacked);
     void plotMap(CsvPtr csv, int ixcol, int iycol, Range range);
     SubplotPtr addSubplot();
     void setTitle(QString title, bool visible = true);

@@ -46,6 +46,7 @@ SOURCES += \
     src/QGVLine.cpp \
     src/QGVMarker.cpp \
     src/Range.cpp \
+    src/ValueFormatDialog.cpp \
     src/aboutdialog.cpp \
     src/csv.cpp \
     src/graph.cpp \
@@ -58,7 +59,8 @@ SOURCES += \
     src/subplot.cpp \
     src/tablewidget.cpp \
     src/matrix.cpp \
-    src/csvimporter.cpp
+    src/csvimporter.cpp \
+    src/valueformat.cpp
 
 HEADERS += \
     src/CsvImportDialog.h \
@@ -77,6 +79,7 @@ HEADERS += \
     src/QGVLine.h \
     src/QGVMarker.h \
     src/Range.h \
+    src/ValueFormatDialog.h \
     src/aboutdialog.h \
     src/csv.h \
     src/defer.h \
@@ -91,6 +94,7 @@ HEADERS += \
     src/matrix.h \
     src/csvimporter.h \
     src/utils.h \
+    src/valueformat.h \
     src/version.h
 
 FORMS += \
@@ -100,6 +104,7 @@ FORMS += \
     src/MarkerEditDialog.ui \
     src/PlotPropertiesDialog.ui \
     src/ProgressDialog.ui \
+    src/ValueFormatDialog.ui \
     src/aboutdialog.ui \
     src/mainwindow.ui \
     src/plotwindow.ui \

@@ -34,6 +34,7 @@ TableWidget::TableWidget(QWidget *parent) :
     ui->setupUi(this);
 
     setupDeriveColumnDialog();
+    setupFormatDialog();
 
     ui->tabWidget->setCurrentWidget(ui->tab_plot);
     updateButtonsEnabled();
@@ -138,19 +139,32 @@ void TableWidget::loadRows(int from, int to)
 
         QVector<double> col = mat->dataColumn(icol);
         QVector<Matrix::MetaData> metaCol = mat->metadataColumn(icol);
+        ValueFormatter formatter(mColFormatMap.value(icol));
+        int colUpdateCount = mColUpdateCount.value(icol);
 
         for (int irow = from; irow <= to; irow++) {
 
-            if (w->item(irow, icol)) { continue; } // Skip those already filled
+            QTableWidgetItem* cell = w->item(irow, icol);
+            // Skip cells that are already up to date
+            if (cell && cell->data(Qt::UserRole).toInt() == colUpdateCount) { continue; }
 
-            QTableWidgetItem* cell = new QTableWidgetItem(QString::number(col[irow]));
-            cell->setFlags(cell->flags() & ~Qt::ItemIsEditable);
-            Matrix::MetaData md = metaCol[irow];
-            if (md.hasError()) {
-                cell->setBackgroundColor(Qt::red);
-                cell->setToolTip(md.errorString());
+            //QString text = QString::number(col[irow], 'f', QLocale::FloatingPointShortest);
+            QString text = formatter.formatted(col[irow]);
+
+            if (!cell) {
+                cell = new QTableWidgetItem(text);
+                cell->setFlags(cell->flags() & ~Qt::ItemIsEditable);
+                Matrix::MetaData md = metaCol[irow];
+                if (md.hasError()) {
+                    cell->setBackgroundColor(Qt::red);
+                    cell->setToolTip(md.errorString());
+                }
+                w->setItem(irow, icol, cell);
+            } else {
+                cell->setText(text);
             }
-            w->setItem(irow, icol, cell);
+            cell->setData(Qt::UserRole, colUpdateCount);
+
         }
     }
 }
@@ -315,7 +329,15 @@ void TableWidget::emitPlot(bool newPlot, bool stacked)
     Range range = getRange();
     if (range.size() == 0) { return; }
 
-    emit plot(newPlot, selection.xcols.value(0), selection.ycols, range, stacked);
+    int ixcol = selection.xcols.value(0);
+
+    QMap<int, ValueFormat> colFormats;
+    colFormats.insert(ixcol, mColFormatMap.value(ixcol));
+    foreach (int iycol, selection.ycols) {
+        colFormats.insert(iycol, mColFormatMap.value(iycol));
+    }
+
+    emit plot(newPlot, ixcol, selection.ycols, colFormats, range, stacked);
 }
 
 void TableWidget::emitMapPlot(bool newPlot)
@@ -504,5 +526,50 @@ void TableWidget::on_pushButton_deriveNewColumn_clicked()
     if (col == -1) { return; }
 
     mDeriveColumnDialog.show(mCsv, col);
+}
+
+void TableWidget::on_toolButton_x_format_clicked()
+{
+    int colIndex = ui->comboBox_cols_x->currentIndex();
+    if (colIndex < 0) { return; }
+
+    if (!mCsv) { return; }
+    mFormatDialog.show(mCsv, colIndex, mColFormatMap.value(colIndex));
+}
+
+void TableWidget::setupFormatDialog()
+{
+    connect(&mFormatDialog, &ValueFormatDialog::setFormat,
+            this, &TableWidget::onColumnFormatSet);
+}
+
+void TableWidget::updateXColFormatDisplay()
+{
+    int colIndex = ui->comboBox_cols_x->currentIndex();
+    QString text;
+    text = mColFormatMap.value(colIndex).toString();
+    ui->lineEdit_x_format->setText(text);
+}
+
+void TableWidget::onColumnFormatSet(int colIndex, ValueFormat format)
+{
+    mColFormatMap.insert(colIndex, format);
+    mColUpdateCount.insert(colIndex, mColUpdateCount.value(colIndex) + 1);
+
+    updateXColFormatDisplay();
+    loadVisibleRows();
+}
+
+void TableWidget::on_comboBox_cols_x_currentIndexChanged(int /*index*/)
+{
+    updateXColFormatDisplay();
+}
+
+void TableWidget::on_pushButton_setColumnFormat_clicked()
+{
+    int colIndex = ui->tableWidget->currentColumn();
+
+    if (!mCsv) { return; }
+    mFormatDialog.show(mCsv, colIndex, mColFormatMap.value(colIndex));
 }
 

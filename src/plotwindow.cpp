@@ -108,7 +108,9 @@ QSize PlotWindow::plotWidgetSize()
     }
 }
 
-void PlotWindow::plotData(CsvPtr csv, int ixcol, int iycol, Range range, bool stacked)
+void PlotWindow::plotData(CsvPtr csv, int ixcol, int iycol,
+                          QMap<int, ValueFormat> colFormats, Range range,
+                          bool stacked)
 {
     SubplotPtr subplot = mSubplots.value(0);
     if (!subplot) {
@@ -116,14 +118,16 @@ void PlotWindow::plotData(CsvPtr csv, int ixcol, int iycol, Range range, bool st
         initSubplot(subplot);
     }
 
-    plotData(subplot, csv, ixcol, iycol, range, stacked);
+    plotData(subplot, csv, ixcol, iycol, colFormats, range, stacked);
 }
 
-void PlotWindow::plotData(SubplotPtr subplot, CsvPtr csv, int ixcol, int iycol, Range range, bool stacked)
+void PlotWindow::plotData(SubplotPtr subplot, CsvPtr csv, int ixcol, int iycol,
+                          QMap<int, ValueFormat> colFormats, Range range,
+                          bool stacked)
 {
     if (!subplot) { return; }
 
-    subplot->plot(csv, ixcol, iycol, range, stacked);
+    subplot->plot(csv, ixcol, iycol, colFormats, range, stacked);
 
     setupGuiForNormalPlot();
 }

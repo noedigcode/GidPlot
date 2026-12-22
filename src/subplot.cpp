@@ -182,7 +182,8 @@ void Subplot::onPlotSelectionChangedByUser()
     }
 }
 
-void Subplot::plot(CsvPtr csv, int ixcol, int iycol, Range range, bool stack)
+void Subplot::plot(CsvPtr csv, int ixcol, int iycol,
+                   QMap<int, ValueFormat> colFormats, Range range, bool stack)
 {
     if (ixcol >= csv->matrix->colCount()) { return; }
     if (iycol >= csv->matrix->colCount()) { return; }
@@ -263,6 +264,8 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol, Range range, bool stack)
     setGraphColorNoUpdate(graph, pen.color());
     graph->csv = csv;
     graph->range = range;
+    graph->xFormat = colFormats.value(ixcol);
+    graph->yFormat = colFormats.value(iycol);
     graph->xstats = xstats;
     graph->ystats = ystats;
     mGraphs.append(graph);
@@ -322,6 +325,16 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol, Range range, bool stack)
 
     } else {
         queueReplot();
+    }
+
+    // Set x-axis ticker according to format if this is the first or only graph.
+    if (mGraphs.count() == 1) {
+        if (colFormats.contains(ixcol)) {
+            ValueFormat f = colFormats.value(ixcol);
+            xAxis->setTicker(axisTickerFromFormat(f));
+            xAxis->setNumberFormat(QChar(f.qstringFormatChar()));
+            xAxis->setNumberPrecision(f.qstringAccuracyValue());
+        }
     }
 }
 
@@ -473,6 +486,46 @@ void Subplot::queueReplot()
     mPlot->replot(QCustomPlot::rpQueuedReplot);
 }
 
+QSharedPointer<QCPAxisTicker> Subplot::axisTickerFromFormat(ValueFormat format)
+{
+    QSharedPointer<QCPAxisTicker> ret;
+
+    switch (format.format) {
+    case ValueFormat::PlainValueSignificantDigits:
+    case ValueFormat::PlainValueFixedAccuracy:
+    case ValueFormat::PlainValueShortestDouble:
+
+        ret.reset(new QCPAxisTicker());
+
+        break;
+    case ValueFormat::DateTime: {
+
+        GidQCPAxisTickerDateTime* dateTimeTicker = new GidQCPAxisTickerDateTime();
+        dateTimeTicker->setDateTimeSpec(Qt::UTC);
+        dateTimeTicker->setDateTimeFormat(format.formatString);
+        dateTimeTicker->valueInMs = format.valueInMs;
+
+        ret.reset(dateTimeTicker);
+
+    } break;
+    case ValueFormat::TimeRelative: {
+
+        GidQCPAxisTickerTime* timeTicker = new GidQCPAxisTickerTime();
+        timeTicker->setTimeFormat(format.formatString);
+        timeTicker->valueInMs = format.valueInMs;
+
+        ret.reset(timeTicker);
+
+    } break;
+    default:
+
+        ret.reset(new QCPAxisTicker());
+        break;
+    }
+
+    return ret;
+}
+
 void Subplot::syncAxisRanges(QRectF xyrange)
 {
     mRangesSyncedFromOutside = true;
@@ -510,8 +563,8 @@ void Subplot::syncDataTip(int index)
     double y = dataTipGraph->datay(index);
     mPlotCrosshair->position->setCoords(x, y);
     mPlotCrosshair->text = QString("%1, %2 [%3]")
-            .arg(x)
-            .arg(y)
+            .arg(ValueFormatter(dataTipGraph->xFormat).formatted(x))
+            .arg(ValueFormatter(dataTipGraph->yFormat).formatted(y))
             .arg(index);
     queueReplot();
 }
@@ -836,6 +889,19 @@ bool Subplot::plotMouseRightDragZoom(QMouseEvent *event)
     return true;
 }
 
+QString Subplot::coordValToString(double value)
+{
+    return QString::number(value, 'f', 6);
+}
+
+int Subplot::decimalsAt(QCPAxis *axis, double pixel)
+{
+    double perPixel = std::abs(axis->pixelToCoord(pixel + 1) - axis->pixelToCoord(pixel));
+    if (perPixel <= 0 || !std::isfinite(perPixel))
+        return 2;
+    return qBound(0, int(std::ceil(-std::log10(perPixel))), 15);
+}
+
 void Subplot::setupMenus()
 {
 
@@ -852,8 +918,8 @@ void Subplot::onActionCopyCurveCoordinateTriggered()
     if (!closest.valid) { return; }
 
     QGuiApplication::clipboard()->setText(QString("%1, %2")
-                                          .arg(closest.coord.x())
-                                          .arg(closest.coord.y()));
+                                          .arg(coordValToString(closest.coord.x()))
+                                          .arg(coordValToString(closest.coord.y())));
 }
 
 void Subplot::onActionCopyCurveIndexTriggered()
@@ -878,8 +944,8 @@ void Subplot::onActionCopyMouseCoordinateTriggered()
     QPointF coord = pixelPosToCoord(mouse.lastMovePos);
 
     QGuiApplication::clipboard()->setText(QString("%1, %2")
-                                          .arg(coord.x())
-                                          .arg(coord.y()));
+                                          .arg(coordValToString(coord.x()))
+                                          .arg(coordValToString(coord.y())));
 }
 
 void Subplot::onActionPlaceMarkerOnCurveTriggered()
@@ -1032,6 +1098,8 @@ bool Subplot::plotMouseMove(QMouseEvent *event)
                     - mCurrentMeasure->a->dataCoord;
             mCurrentMeasure->b->text = QString("%1 B\n$x, $y\ndx: %2, dy: %3")
                     .arg(mCurrentMeasure->tag)
+                    /* Note: use default double to text conversion, (i.e. 'g', 6)
+                     * for delta values as this seems more applicable. */
                     .arg(delta.x())
                     .arg(delta.y());
             updateMarkerText(mCurrentMeasure->b);
@@ -1052,13 +1120,21 @@ bool Subplot::plotMouseMove(QMouseEvent *event)
             // Update mouse crosshair
             if (mMouseCrosshair->visible()) {
                 mMouseCrosshair->position->setCoords(mouseCoord);
+
+                // Show decimal digits based on the digits that can be represented
+                // per pixel for each axis.
+                QString x = QString::number(mouseCoord.x(), 'f',
+                                            decimalsAt(xAxis, mouseCoord.x()));
+                QString y = QString::number(mouseCoord.y(), 'f',
+                                            decimalsAt(yAxis, mouseCoord.y()));
+
+
                 if (mStacked) {
                     // If stacked, don't show Y position in mouse crosshair as
                     // it will be wrong due to the offsets of the plots.
-                    mMouseCrosshair->text = QString("X: %1").arg(mouseCoord.x());
+                    mMouseCrosshair->text = QString("X: %1").arg(x);
                 } else {
-                    mMouseCrosshair->text = QString("%1, %2")
-                            .arg(mouseCoord.x()).arg(mouseCoord.y());
+                    mMouseCrosshair->text = QString("%1, %2").arg(x).arg(y);
                 }
                 replot = true;
             }
@@ -1452,8 +1528,8 @@ bool Subplot::markerRightClick(QPoint pos)
         // Copy coordinate to OS clipboard
         QGuiApplication::clipboard()->setText(
                     QString("%1, %2")
-                    .arg(m->dataCoord.x())
-                    .arg(m->dataCoord.y()));
+                    .arg(coordValToString(m->dataCoord.x()))
+                    .arg(coordValToString(m->dataCoord.y())));
     });
 
     QAction* measureAction = menu->addAction(QIcon("://measure"),
@@ -1532,8 +1608,8 @@ void Subplot::updateMarkerText(MarkerPtr marker)
 {
     QString text = marker->text;
     text.replace("$i", QString::number(marker->dataIndex));
-    text.replace("$x", QString::number(marker->dataCoord.x()));
-    text.replace("$y", QString::number(marker->dataCoord.y()));
+    text.replace("$x", coordValToString(marker->dataCoord.x()));
+    text.replace("$y", coordValToString(marker->dataCoord.y()));
     text.replace("$name", marker->datasetName);
     text.replace("$$", "$");
     marker->textItem->setText(text);
@@ -1664,8 +1740,9 @@ bool Subplot::updatePlotCrosshair(QPoint mousePos)
         } else if (closest.valid) {
             mPlotCrosshair->position->setCoords(closest.coord);
             mPlotCrosshair->text = QString("%1, %2 [%3]")
-                    .arg(closest.coord.x())
-                    .arg(dataTipGraph->dataYFromScreen(closest.coord.y()))
+                    .arg(ValueFormatter(dataTipGraph->xFormat).formatted(closest.coord.x()))
+                    .arg(ValueFormatter(dataTipGraph->yFormat).formatted(
+                             dataTipGraph->dataYFromScreen(closest.coord.y())))
                     .arg(closest.dataIndex);
             emit dataTipChanged(link->group,
                         closest.dataIndex + dataTipGraph->range.start);

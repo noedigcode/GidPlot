@@ -148,9 +148,10 @@ void MainWindow::addTable(CsvPtr csv)
 
     connect(t, &TableWidget::plot,
             this, [this, csvWkPtr = csv.toWeakRef()]
-            (bool newPlot, int ixcol, QList<int> iycols, Range range, bool stacked)
+            (bool newPlot, int ixcol, QList<int> iycols,
+            QMap<int, ValueFormat> colFormats, Range range, bool stacked)
     {
-        onTablePlot(csvWkPtr, newPlot, ixcol, iycols, range, stacked);
+        onTablePlot(csvWkPtr, newPlot, ixcol, iycols, colFormats, range, stacked);
     });
     connect(t, &TableWidget::mapPlot,
             this, [this, csvWkPtr = csv.toWeakRef()]
@@ -169,14 +170,15 @@ void MainWindow::addTable(CsvPtr csv)
 }
 
 void MainWindow::onTablePlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
-                             QList<int> iycols, Range range, bool stacked)
+                             QList<int> iycols, QMap<int, ValueFormat> colFormats,
+                             Range range, bool stacked)
 {
     if (newPlot) {
 
         CsvPtr csv2(csvWkPtr);
         if (!csv2) { return; }
 
-        plot(csv2, ixcol, iycols, range, stacked);
+        plot(csv2, ixcol, iycols, colFormats, range, stacked);
 
     } else {
         // Show a menu to select an existing plot.
@@ -218,8 +220,8 @@ void MainWindow::onTablePlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
                         name += QString(" Subplot %1").arg(iSubplot);
                     }
                     submenu->addAction(name, this,
-                                    [this, csvWkPtr, ixcol, iycols, range,
-                                     stacked, p,
+                                    [this, csvWkPtr, ixcol, iycols, colFormats,
+                                     range, stacked, p,
                                      subplotWkPtr = s.toWeakRef()]()
                     {
                         CsvPtr csv(csvWkPtr);
@@ -229,13 +231,15 @@ void MainWindow::onTablePlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
                         if (!subplot) { return; }
 
                         foreach (int iycol, iycols) {
-                            p->plotData(subplot, csv, ixcol, iycol, range, stacked);
+                            p->plotData(subplot, csv, ixcol, iycol, colFormats,
+                                        range, stacked);
                         }
                         focusPlot(p);
                     });
                 }
                 submenu->addAction("New Subplot", this,
-                                   [this, csvWkPtr, ixcol, iycols, range, stacked, p]()
+                                   [this, csvWkPtr, ixcol, iycols, colFormats,
+                                    range, stacked, p]()
                 {
                     CsvPtr csv(csvWkPtr);
                     if (!csv) { return; }
@@ -243,7 +247,8 @@ void MainWindow::onTablePlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
                     SubplotPtr subplot = p->addSubplot();
 
                     foreach (int iycol, iycols) {
-                        p->plotData(subplot, csv, ixcol, iycol, range, stacked);
+                        p->plotData(subplot, csv, ixcol, iycol, colFormats,
+                                    range, stacked);
                     }
                     focusPlot(p);
 
@@ -270,7 +275,8 @@ void MainWindow::onTablePlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
     }
 }
 
-void MainWindow::onTableMapPlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol, int iycol, Range range)
+void MainWindow::onTableMapPlot(CsvWeakPtr csvWkPtr, bool newPlot, int ixcol,
+                                int iycol, Range range)
 {
     if (newPlot) {
 
@@ -390,7 +396,9 @@ void MainWindow::onPlotLinkSettingsTrigerred(LinkPtr link)
     mLinkDialog.show(mPlots, link);
 }
 
-void MainWindow::plot(CsvPtr csv, int ixcol, QList<int> iycols, Range range, bool stacked)
+void MainWindow::plot(CsvPtr csv, int ixcol, QList<int> iycols,
+                      QMap<int, ValueFormat> colFormats, Range range,
+                      bool stacked)
 {
     MatrixPtr mat = csv->matrix;
 
@@ -411,7 +419,7 @@ void MainWindow::plot(CsvPtr csv, int ixcol, QList<int> iycols, Range range, boo
     PlotWindow* p = addPlot(title);
 
     foreach (int iycol, iycols) {
-        p->plotData(csv, ixcol, iycol, range, stacked);
+        p->plotData(csv, ixcol, iycol, colFormats, range, stacked);
     }
 
     p->setTitle(title);

@@ -23,6 +23,7 @@
 
 #include "csv.h"
 #include "QGVLine.h"
+#include "valueformat.h"
 
 #include "QCustomPlot/qcustomplot.h"
 
@@ -104,8 +105,8 @@ public:
 
     CsvPtr csv;
     Range range;
-    int ixcol = 0;
-    int iycol = 0;
+    ValueFormat xFormat;
+    ValueFormat yFormat;
 
     Matrix::VectorStats xstats;
     Matrix::VectorStats ystats;

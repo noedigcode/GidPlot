@@ -23,6 +23,7 @@
 
 #include "csv.h"
 #include "DeriveColumnDialog.h"
+#include "ValueFormatDialog.h"
 
 #include <QMenu>
 #include <QWidget>
@@ -46,7 +47,8 @@ public:
     void setAddToPlotButtonEnabled(bool enabled);
 
 signals:
-    void plot(bool newPlot, int ixcol, QList<int> iycols, Range range, bool stacked);
+    void plot(bool newPlot, int ixcol, QList<int> iycols,
+              QMap<int, ValueFormat> colFormats, Range range, bool stacked);
     void mapPlot(bool newPlot, int ixcol, int iycol, Range range);
 
 private slots:
@@ -119,6 +121,19 @@ private:
     void setupDeriveColumnDialog();
 private slots:
     void onNewColumnAdded(int index);
+    void on_toolButton_x_format_clicked();
+
+private:
+    ValueFormatDialog mFormatDialog;
+    QMap<int, ValueFormat> mColFormatMap;
+    QMap<int, int> mColUpdateCount;
+    void setupFormatDialog();
+    void updateXColFormatDisplay();
+private slots:
+    void onColumnFormatSet(int colIndex, ValueFormat format);
+
+    void on_comboBox_cols_x_currentIndexChanged(int index);
+    void on_pushButton_setColumnFormat_clicked();
 };
 
 #endif // TABLEWIDGET_H

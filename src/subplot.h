@@ -26,6 +26,7 @@
 #include "plot.h"
 #include "PlotMarkerItem.h"
 #include "MarkerEditDialog.h"
+#include "valueformat.h"
 
 #include "QCustomPlot/qcustomplot.h"
 
@@ -76,7 +77,8 @@ public:
     static QCPLegend* findLegend(QCPAxisRect* axisRect);
     bool inAxisRect(QPoint pos);
 
-    void plot(CsvPtr csv, int ixcol, int iycol, Range range, bool stack = false);
+    void plot(CsvPtr csv, int ixcol, int iycol, QMap<int, ValueFormat> colFormats,
+              Range range, bool stack = false);
     void setXLabel(QString xlabel, bool visible = true);
     void setYLabel(QString ylabel, bool visible = true);
 
@@ -114,6 +116,8 @@ private:
     void renameGraphYaxisTicker(GraphPtr graph, QString name);
     void queueReplot();
 
+    QSharedPointer<QCPAxisTicker> axisTickerFromFormat(ValueFormat format);
+
     QString mXlabel;
     bool mXlabelVisible = false;
     QString mYlabel;
@@ -136,6 +140,10 @@ private:
 
     bool mRangesChanged = false;
     bool mRangesSyncedFromOutside = false;
+
+    static QString coordValToString(double value);
+
+    int decimalsAt(QCPAxis* axis, double pixel);
 
     // -----------------------------------------------------------------------
     // Menus
