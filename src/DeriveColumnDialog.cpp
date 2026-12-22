@@ -43,7 +43,7 @@ void DeriveColumnDialog::on_lineEdit_offset_index_textChanged(const QString &tex
     QString valText;
     if (r.valid) {
         double value = -mCsv->matrix->dataColumn(mColIndex, r.index, 1).value(0);
-        valText = QString::number(value);
+        valText = QString::number(value, 'f', QLocale::FloatingPointShortest);
     } else {
         valText = r.errorString;
     }
