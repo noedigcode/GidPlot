@@ -194,6 +194,15 @@ private:
 
     static QString formatLatLon(double value);
 
+    struct ClosestMapCoord {
+        bool valid = false;
+        QGV::GeoPos geoPos;
+        QPointF projPos;
+        int dataIndex = 0;
+    };
+    ClosestMapCoord findClosestMapCoord(QPoint mousePos, GraphPtr graph,
+                                        ClosestOption closestOption);
+
     // -----------------------------------------------------------------------
     // Mouse
 

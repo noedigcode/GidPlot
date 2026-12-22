@@ -91,15 +91,13 @@ void MapPlot::onActionCopyCurveCoordinateTriggered()
     if (!graph) { return; }
 
     QPoint mousePixelPos = mMapWidget->mapFromProj(mouse.lastMoveProjPos);
-    ClosestCoord closestProjPos = findClosestCoord(mousePixelPos, graph, ClosestXY);
-    if (!closestProjPos.valid) { return; }
-
-    QGV::GeoPos geoPos = mMapWidget->getProjection()->projToGeo(closestProjPos.coord);
+    ClosestMapCoord closestCoord = findClosestMapCoord(mousePixelPos, graph, ClosestXY);
+    if (!closestCoord.valid) { return; }
 
     QGuiApplication::clipboard()->setText(
                 QString("%1, %2")
-                .arg(MapPlot::formatLatLon(geoPos.latitude()))
-                .arg(MapPlot::formatLatLon(geoPos.longitude())));
+                .arg(MapPlot::formatLatLon(closestCoord.geoPos.latitude()))
+                .arg(MapPlot::formatLatLon(closestCoord.geoPos.longitude())));
 }
 
 void MapPlot::onActionCopyCurveIndexTriggered()
@@ -109,10 +107,10 @@ void MapPlot::onActionCopyCurveIndexTriggered()
     if (!graph) { return; }
 
     QPoint mousePixelPos = mMapWidget->mapFromProj(mouse.lastMoveProjPos);
-    ClosestCoord closestProjPos = findClosestCoord(mousePixelPos, graph, ClosestXY);
-    if (!closestProjPos.valid) { return; }
+    ClosestMapCoord closestCoord = findClosestMapCoord(mousePixelPos, graph, ClosestXY);
+    if (!closestCoord.valid) { return; }
 
-    QGuiApplication::clipboard()->setText(QString::number(closestProjPos.dataIndex));
+    QGuiApplication::clipboard()->setText(QString::number(closestCoord.dataIndex));
 }
 
 void MapPlot::onActionCopyMouseCoordinateTriggered()
@@ -138,14 +136,13 @@ void MapPlot::onActionPlaceMarkerOnCurveTriggered()
     if (!graph) { return; }
 
     QPoint mousePixelPos = mMapWidget->mapFromProj(mouse.lastMoveProjPos);
-    ClosestCoord closestProjPos = findClosestCoord(mousePixelPos, graph, ClosestXY);
-    if (!closestProjPos.valid) { return; }
-    QGV::GeoPos geoPos = mMapWidget->getProjection()->projToGeo(closestProjPos.coord);
+    ClosestMapCoord closestCoord = findClosestMapCoord(mousePixelPos, graph, ClosestXY);
+    if (!closestCoord.valid) { return; }
 
-    MarkerPtr marker = addMarker(geoPos);
+    MarkerPtr marker = addMarker(closestCoord.geoPos);
 
     marker->datasetName = graph->name();
-    marker->dataIndex = closestProjPos.dataIndex;
+    marker->dataIndex = closestCoord.dataIndex;
     marker->text = "Lat: $lat\nLon: $lon\nIndex: $i";
     updateMarkerText(marker);
 }
@@ -250,8 +247,6 @@ void MapPlot::plot(CsvPtr csv, int iloncol, int ilatcol, Range range)
     TrackPtr track(new Track());
     GraphPtr graph(new Graph(track));
     graph->csv = csv;
-    graph->iycol = ilatcol;
-    graph->ixcol = iloncol;
     graph->range = range;
     track->lats = csv->matrix->dataColumn(ilatcol, range.start, range.size());
     track->lons = csv->matrix->dataColumn(iloncol, range.start, range.size());
@@ -601,6 +596,27 @@ QString MapPlot::formatLatLon(double value)
     return QString::number(value, 'f', 7);
 }
 
+MapPlot::ClosestMapCoord MapPlot::findClosestMapCoord(QPoint mousePos,
+                                    GraphPtr graph, ClosestOption closestOption)
+{
+    ClosestCoord closestProjPos = findClosestCoord(mousePos, graph, closestOption);
+
+    ClosestMapCoord ret;
+    ret.dataIndex = closestProjPos.dataIndex;
+    ret.projPos = closestProjPos.coord;
+    ret.valid = closestProjPos.valid;
+
+    if (closestProjPos.valid) {
+        // Get exact coordinate using data index instead of doing a projToGeo
+        // projection to avoid accuracy loss (albeit tiny).
+        double lat = dataTipGraph->track->lats[closestProjPos.dataIndex];
+        double lon = dataTipGraph->track->lons[closestProjPos.dataIndex];
+        ret.geoPos = QGV::GeoPos(lat, lon);
+    }
+
+    return ret;
+}
+
 void MapPlot::setMapTiles(QGVLayerTiles *tiles)
 {
     removeTiles();
@@ -624,15 +640,15 @@ void MapPlot::onMapMouseMove(QPointF projPos)
     // Plot crosshair
     if (mPlotCrosshairVisible && dataTipGraph) {
 
-        ClosestCoord closestProjPos = findClosestCoord(mousePixelPos, dataTipGraph,
-                                                       ClosestXY);
-        if (closestProjPos.valid) {
-
-            mPlotCrosshair->setPosition(closestProjPos.coord, closestProjPos.dataIndex);
+        ClosestMapCoord closestCoord = findClosestMapCoord(mousePixelPos,
+                                                    dataTipGraph, ClosestXY);
+        if (closestCoord.valid) {
+            mPlotCrosshair->setPosition(closestCoord.geoPos,
+                                        closestCoord.dataIndex);
 
             emit dataTipChanged(link->group,
-                                closestProjPos.dataIndex + dataTipGraph->range.start);
-            mPlotCrosshairIndex = closestProjPos.dataIndex;
+                                closestCoord.dataIndex + dataTipGraph->range.start);
+            mPlotCrosshairIndex = closestCoord.dataIndex;
         }
     }
 
