@@ -183,7 +183,7 @@ private:
 
     // -------------------------------------------------------------------------
     // Legend
-
+private:
     QCPLegend* legend = nullptr;
     bool mShowLegend = true;
     bool mAutoShowLegend = true;
@@ -196,14 +196,31 @@ private:
 
     bool posIsOnLegend(QPoint pos);
     bool legendMouseMove(QMouseEvent* event);
-    void showLegendMenu(const QPoint &pos, GraphPtr graph = nullptr);
 
     bool mFirstLegendPlacement = true;
     void updateLegendPlacement();
 
+    struct LegendMenu {
+        LegendMenu(Subplot* parent);
+        void show(const QPoint &pos, GraphPtr graph = nullptr);
+    private:
+        QMenu menu;
+        QAction* titleAction = nullptr;
+        QList<QAction*> graphActions;
+        Subplot* parent = nullptr;
+        QWeakPointer<Graph> graphWkPtr;
+    } legendMenu {this};
+
+private slots:
+    void onLegendMenuRenameTriggered(GraphPtr graph);
+    void onLegendMenuColorTriggered(GraphPtr graph);
+    void onLegendMenuDeleteTriggered(GraphPtr graph);
+    void onLegendMenuHideTriggered();
+    void onLegendMenuPropertiesTriggered();
+
     // -------------------------------------------------------------------------
     // Graphs / plottables
-
+private:
     QMap<QCPAbstractPlottable*, GraphPtr> plottableGraphMap;
     void setDataTipGraph(GraphPtr graph);
     void setGraphColorNoUpdate(GraphPtr graph, QColor color);

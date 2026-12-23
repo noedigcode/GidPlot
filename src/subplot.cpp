@@ -160,12 +160,12 @@ void Subplot::onLegendItemRightClicked(QCPPlottableLegendItem *legendItem,
     GraphPtr graph = plottableGraphMap.value(plottable);
     if (!graph) { return; }
 
-    showLegendMenu(pos, graph);
+    legendMenu.show(pos, graph);
 }
 
 void Subplot::onLegendRightClicked(QCPLegend* /*legend*/, const QPoint& pos)
 {
-    showLegendMenu(pos);
+    legendMenu.show(pos);
 }
 
 void Subplot::onPlotSelectionChangedByUser()
@@ -423,7 +423,7 @@ void Subplot::removeGraph(GraphPtr graph)
     // Remove from legend
     QCPPlottableLegendItem* legendItem = legend->itemWithPlottable(graph->plottable());
     if (legendItem) {
-        legend->remove(legendItem);
+        legend->removeItem(legendItem);
     }
 
     // Remove from plot
@@ -1244,70 +1244,6 @@ bool Subplot::legendMouseMove(QMouseEvent *event)
     return replot;
 }
 
-void Subplot::showLegendMenu(const QPoint &pos, GraphPtr graph)
-{
-    QMenu* menu = new QMenu();
-    connect(menu, &QMenu::aboutToHide, this, [=]() {
-        menu->deleteLater();
-    });
-
-    if (graph) {
-
-        // Menu title simply displaying plot color and name
-        menu->addAction(PlotMenu::createColorIcon(graph->color()),
-                        graph->name());
-
-        menu->addAction(QIcon("://edit"), "Rename",
-                        this, [this, graphWkPtr = graph.toWeakRef()]()
-        {
-            GraphPtr graph(graphWkPtr);
-            if (!graph) { return; }
-
-            bool ok;
-            QString name = QInputDialog::getText(mParentWidget, "Curve Name", "Name",
-                                                 QLineEdit::Normal,
-                                                 graph->name(), &ok);
-            if (!ok) { return; }
-            renameGraph(graph, name);
-        });
-        menu->addAction(QIcon("://color"), "Set Color",
-                        this, [this, graphWkPtr = graph.toWeakRef()]()
-        {
-            GraphPtr graph(graphWkPtr);
-            if (!graph) { return; }
-
-            QColor color = QColorDialog::getColor(graph->color(), mParentWidget);
-            if (!color.isValid()) { return; }
-
-            setGraphColor(graph, color);
-        });
-        menu->addAction(QIcon("://delete"), "Delete",
-                        this, [this, graphWkPtr = graph.toWeakRef()]()
-        {
-            GraphPtr graph(graphWkPtr);
-            if (!graph) { return; }
-
-            removeGraph(graph);
-        });
-
-        menu->addSeparator();
-
-    }
-
-    menu->addAction("Hide Legend", this, [this]() {
-        // Disable legend auto-show if user changes setting
-        mAutoShowLegend = false;
-        mShowLegend = false;
-        legend->setVisible(false);
-    });
-
-    menu->addAction(QIcon("://properties"), "Properties", this, [this]() {
-        requestShowPlotProperties();
-    });
-
-    menu->popup(mPlot->mapToGlobal(pos));
-}
-
 void Subplot::updateLegendPlacement()
 {
     if (!mPlot->isVisible()) { return; }
@@ -1352,6 +1288,47 @@ void Subplot::updateLegendPlacement()
     rect.setHeight(hNorm);
     axisRect->insetLayout()->setInsetRect(0, rect);
     mPlot->replot();
+}
+
+void Subplot::onLegendMenuRenameTriggered(GraphPtr graph)
+{
+    if (!graph) { return; }
+
+    bool ok;
+    QString name = QInputDialog::getText(mParentWidget, "Curve Name", "Name",
+                                         QLineEdit::Normal,
+                                         graph->name(), &ok);
+    if (!ok) { return; }
+    renameGraph(graph, name);
+}
+
+void Subplot::onLegendMenuColorTriggered(GraphPtr graph)
+{
+    if (!graph) { return; }
+
+    QColor color = QColorDialog::getColor(graph->color(), mParentWidget);
+    if (!color.isValid()) { return; }
+
+    setGraphColor(graph, color);
+}
+
+void Subplot::onLegendMenuDeleteTriggered(GraphPtr graph)
+{
+    if (!graph) { return; }
+    removeGraph(graph);
+}
+
+void Subplot::onLegendMenuHideTriggered()
+{
+    // Disable legend auto-show as the user specifically hid the legend.
+    mAutoShowLegend = false;
+    mShowLegend = false;
+    legend->setVisible(false);
+}
+
+void Subplot::onLegendMenuPropertiesTriggered()
+{
+    requestShowPlotProperties();
 }
 
 void Subplot::setDataTipGraph(GraphPtr graph)
@@ -1964,4 +1941,42 @@ void Subplot::onAxisDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart part,
     }
 }
 
+Subplot::LegendMenu::LegendMenu(Subplot *parent) : parent(parent)
+{
+    titleAction = menu.addAction("Title");
+    // Keep graph related actions in list so they can be show/hidden later
+    graphActions
+            << titleAction
 
+            << menu.addAction(QIcon("://edit"), "Rename", parent,
+                [=](){ parent->onLegendMenuRenameTriggered(graphWkPtr); })
+
+            << menu.addAction(QIcon("://color"), "Set Color", parent,
+                [=](){ parent->onLegendMenuColorTriggered(graphWkPtr); })
+
+            << menu.addAction(QIcon("://delete"), "Delete", parent,
+                [=](){ parent->onLegendMenuDeleteTriggered(graphWkPtr); })
+
+            << menu.addSeparator();
+
+    menu.addAction("Hide Legend", parent, &Subplot::onLegendMenuHideTriggered);
+    menu.addAction(QIcon("://properties"), "Properties",
+                   parent, &Subplot::onLegendMenuPropertiesTriggered);
+}
+
+void Subplot::LegendMenu::show(const QPoint &pos, GraphPtr graph)
+{
+    graphWkPtr = graph;
+
+    // Title action gets the graph's name and color
+    if (graph) {
+        titleAction->setText(graph->name());
+        titleAction->setIcon(PlotMenu::createColorIcon(graph->color()));
+    }
+    // Show graph related actions if a graph was specified
+    foreach (QAction* action, graphActions) {
+        action->setVisible(!graph.isNull());
+    }
+
+    menu.popup(parent->mPlot->mapToGlobal(pos));
+}
