@@ -377,6 +377,9 @@ void Subplot::setPlotProperties(Properties p)
     mPlotCrosshair->showHorizontalLine = p.plotHline;
     mPlotCrosshair->showVerticalLine = p.plotVline;
     mPlotCrosshair->showCircle = p.plotDot;
+
+    mPlotCrosshairSnap = p.plotSnapOption;
+
     mMouseCrosshair->setVisible(p.mouseCrosshair);
     mMouseCrosshair->showHorizontalLine = p.mouseHline;
     mMouseCrosshair->showVerticalLine = p.mouseVline;
@@ -474,6 +477,10 @@ Plot::Properties Subplot::getPlotProperties()
     p.plotHline = mPlotCrosshair->showHorizontalLine;
     p.plotVline = mPlotCrosshair->showVerticalLine;
     p.plotDot = mPlotCrosshair->showCircle;
+
+    p.plotSnapOption = mPlotCrosshairSnap;
+    p.plotSnapOptionApplicable = true;
+
     p.mouseCrosshair = mMouseCrosshair->visible();
     p.mouseHline = mMouseCrosshair->showHorizontalLine;
     p.mouseVline = mMouseCrosshair->showVerticalLine;

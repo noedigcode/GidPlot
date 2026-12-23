@@ -22,13 +22,17 @@ void PlotPropertiesDialog::setPlotProperties(Plot::Properties p)
     blockSignals(true);
 
     ui->groupBox_plotCrosshair->setChecked(p.plotCrosshair);
-    ui->checkBox_plotHline->setChecked(p.plotHline);
-    ui->checkBox_plotVline->setChecked(p.plotVline);
-    ui->checkBox_plotDot->setChecked(p.plotDot);
+    ui->toolButton_plotCrosshair_hline->setChecked(p.plotHline);
+    ui->toolButton_plotCrosshair_vline->setChecked(p.plotVline);
+    ui->toolButton_plotCrosshair_dot->setChecked(p.plotDot);
+
+    ui->comboBox_plotCrosshair_snap->setCurrentIndex((int)p.plotSnapOption);
+    ui->comboBox_plotCrosshair_snap->setEnabled(p.plotSnapOptionApplicable);
+
     ui->groupBox_mouseCrosshair->setChecked(p.mouseCrosshair);
-    ui->checkBox_mouseHline->setChecked(p.mouseHline);
-    ui->checkBox_mouseVline->setChecked(p.mouseVline);
-    ui->checkBox_mouseDot->setChecked(p.mouseDot);
+    ui->toolButton_mouseCrosshair_hline->setChecked(p.mouseHline);
+    ui->toolButton_mouseCrosshair_vline->setChecked(p.mouseVline);
+    ui->toolButton_mouseCrosshair_dot->setChecked(p.mouseDot);
 
     ui->checkBox_showTitle->setEnabled(p.supportShowTitle);
     ui->checkBox_showXlabel->setEnabled(p.supportXlabel);
@@ -65,12 +69,6 @@ void PlotPropertiesDialog::connectWidgets()
     }
 
     QList<QCheckBox*> checkBoxes {
-        ui->checkBox_plotDot,
-        ui->checkBox_plotHline,
-        ui->checkBox_plotVline,
-        ui->checkBox_mouseDot,
-        ui->checkBox_mouseHline,
-        ui->checkBox_mouseVline,
         ui->checkBox_showTitle,
         ui->checkBox_showXlabel,
         ui->checkBox_showYlabel,
@@ -79,6 +77,19 @@ void PlotPropertiesDialog::connectWidgets()
     foreach (QCheckBox* cb, checkBoxes) {
         connect(cb, &QCheckBox::toggled,
                 this, &PlotPropertiesDialog::emitPlotPropertiesChanged);
+    }
+
+    QList<QToolButton*> checkToolButtons {
+        ui->toolButton_plotCrosshair_dot,
+        ui->toolButton_plotCrosshair_hline,
+        ui->toolButton_plotCrosshair_vline,
+        ui->toolButton_mouseCrosshair_dot,
+        ui->toolButton_mouseCrosshair_hline,
+        ui->toolButton_mouseCrosshair_vline
+    };
+    foreach (QToolButton* tb, checkToolButtons) {
+        connect(tb, &QToolButton::toggled,
+              this, &PlotPropertiesDialog::emitPlotPropertiesChanged);
     }
 
     QList<QLineEdit*> lineEdits {
@@ -90,6 +101,10 @@ void PlotPropertiesDialog::connectWidgets()
         connect(le, &QLineEdit::textEdited,
                 this, &PlotPropertiesDialog::emitPlotPropertiesChanged);
     }
+
+    connect(ui->comboBox_plotCrosshair_snap,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &PlotPropertiesDialog::emitPlotPropertiesChanged);
 }
 
 void PlotPropertiesDialog::emitPlotPropertiesChanged()
@@ -133,13 +148,16 @@ Plot::Properties PlotPropertiesDialog::getPlotProperties()
     Plot::Properties p;
 
     p.plotCrosshair = ui->groupBox_plotCrosshair->isChecked();
-    p.plotHline = ui->checkBox_plotHline->isChecked();
-    p.plotVline = ui->checkBox_plotVline->isChecked();
-    p.plotDot = ui->checkBox_plotDot->isChecked();
+    p.plotHline = ui->toolButton_plotCrosshair_hline->isChecked();
+    p.plotVline = ui->toolButton_plotCrosshair_vline->isChecked();
+    p.plotDot = ui->toolButton_plotCrosshair_dot->isChecked();
+
+    p.plotSnapOption = (ClosestOption)ui->comboBox_plotCrosshair_snap->currentIndex();
+
     p.mouseCrosshair = ui->groupBox_mouseCrosshair->isChecked();
-    p.mouseHline = ui->checkBox_mouseHline->isChecked();
-    p.mouseVline = ui->checkBox_mouseVline->isChecked();
-    p.mouseDot = ui->checkBox_mouseDot->isChecked();
+    p.mouseHline = ui->toolButton_mouseCrosshair_hline->isChecked();
+    p.mouseVline = ui->toolButton_mouseCrosshair_vline->isChecked();
+    p.mouseDot = ui->toolButton_mouseCrosshair_dot->isChecked();
 
     p.showTitle = ui->checkBox_showTitle->isChecked();
     p.title = ui->lineEdit_title->text();

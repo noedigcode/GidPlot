@@ -53,6 +53,8 @@ public:
         bool plotHline = false;
         bool plotVline = false;
         bool plotDot = false;
+        ClosestOption plotSnapOption = ClosestXOnly;
+        bool plotSnapOptionApplicable = false;
         bool mouseCrosshair = false;
         bool mouseHline = false;
         bool mouseVline = false;

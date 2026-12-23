@@ -203,37 +203,37 @@ void ValueFormatDialog::on_spinBox_fixed_valueChanged(int /*value*/)
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_radioButton_shortestDouble_toggled(bool checked)
+void ValueFormatDialog::on_radioButton_shortestDouble_toggled(bool /*checked*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_radioButton_dateTime_seconds_toggled(bool checked)
+void ValueFormatDialog::on_radioButton_dateTime_seconds_toggled(bool /*checked*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_radioButton_dateTime_ms_toggled(bool checked)
+void ValueFormatDialog::on_radioButton_dateTime_ms_toggled(bool /*checked*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_comboBox_dateTime_format_currentTextChanged(const QString &text)
+void ValueFormatDialog::on_comboBox_dateTime_format_currentTextChanged(const QString& /*text*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_radioButton_time_seconds_toggled(bool checked)
+void ValueFormatDialog::on_radioButton_time_seconds_toggled(bool /*checked*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_radioButton_time_ms_toggled(bool checked)
+void ValueFormatDialog::on_radioButton_time_ms_toggled(bool /*checked*/)
 {
     guiChangedUpdateSamples();
 }
 
-void ValueFormatDialog::on_comboBox_time_format_currentTextChanged(const QString &text)
+void ValueFormatDialog::on_comboBox_time_format_currentTextChanged(const QString& /*text*/)
 {
     guiChangedUpdateSamples();
 }

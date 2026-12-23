@@ -38,5 +38,11 @@
         <file alias="coordinate">PastelSVG-1.2/bbcode.png</file>
         <file alias="logicplot">PastelSVG-1.2/chart-logic_whitebg_gvdk.png</file>
         <file alias="plot">PastelSVG-1.2/chart-curve_whitebg_gvdk.png</file>
+        <file alias="crosshair_dot_off">crosshair_dot_off.png</file>
+        <file alias="crosshair_dot_on">crosshair_dot_on.png</file>
+        <file alias="crosshair_hline_off">crosshair_hline_off.png</file>
+        <file alias="crosshair_hline_on">crosshair_hline_on.png</file>
+        <file alias="crosshair_vline_off">crosshair_vline_off.png</file>
+        <file alias="crosshair_vline_on">crosshair_vline_on.png</file>
     </qresource>
 </RCC>
