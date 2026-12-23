@@ -248,8 +248,8 @@ void MapPlot::plot(CsvPtr csv, int iloncol, int ilatcol, Range range)
     GraphPtr graph(new Graph(track));
     graph->csv = csv;
     graph->range = range;
-    track->lats = csv->matrix->dataColumn(ilatcol, range.start, range.size());
-    track->lons = csv->matrix->dataColumn(iloncol, range.start, range.size());
+    track->lats = csv->matrix->dataColumn(ilatcol).mid(range.start, range.size());
+    track->lons = csv->matrix->dataColumn(iloncol).mid(range.start, range.size());
 
     track->name = QString("%1, %2")
             .arg(csv->matrix->heading(ilatcol))

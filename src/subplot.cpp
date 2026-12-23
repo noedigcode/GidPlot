@@ -203,8 +203,8 @@ void Subplot::plot(CsvPtr csv, int ixcol, int iycol,
     stack = mStacked; // Adhere to stacked setting, whether it was set just now
                       // or by a previous (first) plot.
 
-    QVector<double> x = csv->matrix->dataColumn(ixcol, range.start, range.size());
-    QVector<double> y = csv->matrix->dataColumn(iycol, range.start, range.size());
+    const QVector<double> x = csv->matrix->dataColumn(ixcol).mid(range.start, range.size());
+    QVector<double> y = csv->matrix->dataColumn(iycol).mid(range.start, range.size());
 
     Matrix::VectorStats xstats = Matrix::vectorStats(x);
     Matrix::VectorStats ystats = Matrix::vectorStats(y);

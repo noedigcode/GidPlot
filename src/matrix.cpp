@@ -30,24 +30,24 @@ Matrix::Matrix(int numCols)
 
 }
 
-QVector<Matrix::MetaData> Matrix::metadataColumn(int columnIndex)
+const QVector<Matrix::MetaData>& Matrix::metadataColumn(int columnIndex)
 {
-    return mMetaDataCols.value(columnIndex);
+    static QVector<Matrix::MetaData> empty;
+    if (!isIndexInBounds(columnIndex, mMetaDataCols.length())) {
+        return empty;
+    }
+
+    return mMetaDataCols.at(columnIndex);
 }
 
-QVector<double> Matrix::dataColumn(int columnIndex, int startIndex, int length)
+const QVector<double>& Matrix::dataColumn(int columnIndex)
 {
-    const QVector<double> col = mDataCols.value(columnIndex);
-
-    if ((startIndex < 0) || (startIndex >= col.length())) {
-        return QVector<double>();
+    static QVector<double> empty;
+    if (!isIndexInBounds(columnIndex, mDataCols.length())) {
+        return empty;
     }
 
-    if ((startIndex == 0) && (length == col.length())) {
-        return col;
-    } else {
-        return col.mid(startIndex, length);
-    }
+    return mDataCols.at(columnIndex);
 }
 
 int Matrix::errorCount()
@@ -261,6 +261,11 @@ void Matrix::addRow(QVector<Value> values)
             }
         }
     }
+}
+
+bool Matrix::isIndexInBounds(int index, int max)
+{
+    return ((index >= 0) && (index < max));
 }
 
 bool Matrix::colValid(int column)

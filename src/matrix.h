@@ -41,8 +41,8 @@ public:
 
     Matrix(int numCols);
 
-    QVector<double> dataColumn(int columnIndex, int startIndex = 0, int length = -1);
-    QVector<MetaData> metadataColumn(int columnIndex);
+    const QVector<double>& dataColumn(int columnIndex);
+    const QVector<MetaData>& metadataColumn(int columnIndex);
 
     int errorCount();
     int valueConversionErrorCount();
@@ -90,6 +90,8 @@ private:
     // Data and meta mDataCols matrices: [col][row]. First column is index
     QVector<QVector<double>> mDataCols;
     QVector<QVector<MetaData>> mMetaDataCols;
+
+    bool isIndexInBounds(int index, int max);
 };
 typedef QSharedPointer<Matrix> MatrixPtr;
 

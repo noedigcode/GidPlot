@@ -42,7 +42,7 @@ void DeriveColumnDialog::on_lineEdit_offset_index_textChanged(const QString &tex
 
     QString valText;
     if (r.valid) {
-        double value = -mCsv->matrix->dataColumn(mColIndex, r.index, 1).value(0);
+        double value = -mCsv->matrix->dataColumn(mColIndex).value(r.index);
         valText = QString::number(value, 'f', QLocale::FloatingPointShortest);
     } else {
         valText = r.errorString;
@@ -79,7 +79,7 @@ void DeriveColumnDialog::on_pushButton_derive_clicked()
             QMessageBox::critical(this, "Invalid Offset Index", "Invalid offset index: " + r.errorString);
             return;
         }
-        offset = -mCsv->matrix->dataColumn(mColIndex, r.index, 1).value(0);
+        offset = -mCsv->matrix->dataColumn(mColIndex).value(r.index);
     }
 
     double scale = 1.0;

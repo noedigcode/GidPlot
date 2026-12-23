@@ -137,8 +137,8 @@ void TableWidget::loadRows(int from, int to)
 
     for (int icol = 0; icol < mat->colCount(); icol++) {
 
-        QVector<double> col = mat->dataColumn(icol);
-        QVector<Matrix::MetaData> metaCol = mat->metadataColumn(icol);
+        const QVector<double>& col = mat->dataColumn(icol);
+        const QVector<Matrix::MetaData>& metaCol = mat->metadataColumn(icol);
         ValueFormatter formatter(mColFormatMap.value(icol));
         int colUpdateCount = mColUpdateCount.value(icol);
 
@@ -148,7 +148,6 @@ void TableWidget::loadRows(int from, int to)
             // Skip cells that are already up to date
             if (cell && cell->data(Qt::UserRole).toInt() == colUpdateCount) { continue; }
 
-            //QString text = QString::number(col[irow], 'f', QLocale::FloatingPointShortest);
             QString text = formatter.formatted(col[irow]);
 
             if (!cell) {
@@ -535,7 +534,7 @@ void TableWidget::on_toolButton_x_format_clicked()
 
     if (!mCsv) { return; }
     mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
-                       mCsv->matrix->dataColumn(colIndex, 0, 10));
+                       mCsv->matrix->dataColumn(colIndex).mid(0, 10));
 }
 
 void TableWidget::setupFormatDialog()
@@ -581,6 +580,6 @@ void TableWidget::on_pushButton_setColumnFormat_clicked()
     int firstRow = range.topRow();
 
     mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
-                       mCsv->matrix->dataColumn(colIndex, firstRow, 10));
+                       mCsv->matrix->dataColumn(colIndex).mid(firstRow, 10));
 }
 
