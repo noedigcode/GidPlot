@@ -25,9 +25,7 @@ signals:
 private slots:
     void on_lineEdit_offset_index_textChanged(const QString &text);
     void on_radioButton_offset_index_toggled(bool checked);
-
     void on_pushButton_cancel_clicked();
-
     void on_pushButton_derive_clicked();
 
 private:

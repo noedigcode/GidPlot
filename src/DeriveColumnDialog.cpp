@@ -93,8 +93,11 @@ void DeriveColumnDialog::on_pushButton_derive_clicked()
     }
 
     QVector<double> col = mCsv->matrix->dataColumn(mColIndex);
+
+    // Operating directly on data() is faster than using col[i] in the loop.
+    double* data = col.data();
     for (int i = 0; i < col.size(); i++) {
-        col[i] = (col[i] + offset) * scale;
+        data[i] = (data[i] + offset) * scale;
     }
 
     mCsv->matrix->addColumn(col, ui->lineEdit_name->text());
