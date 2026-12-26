@@ -70,7 +70,7 @@ void TableWidget::setData(CsvPtr csv)
     foreach (QString heading, mat->getHeadingsForExistingColumns()) {
         addColumnToPickerWidgets(heading);
     }
-    selectDefaultColumns();
+    checkDefaultColumns();
 
     // Update table widget
     updateTableWidgetFromCsv();
@@ -187,7 +187,19 @@ void TableWidget::loadRows(int from, int to)
     }
 }
 
-void TableWidget::selectDefaultColumns()
+QList<int> TableWidget::selectedTableWidgetColumns()
+{
+    QList<int> columnIndexes;
+    QList<QTableWidgetSelectionRange> ranges = ui->tableWidget->selectedRanges();
+    foreach (QTableWidgetSelectionRange range, ranges) {
+        for (int i = range.leftColumn(); i <= range.rightColumn(); i++) {
+            columnIndexes.append(i);
+        }
+    }
+    return columnIndexes;
+}
+
+void TableWidget::checkDefaultColumns()
 {
     if (!mCsv) { return; }
     MatrixPtr mat = mCsv->matrix;
@@ -223,13 +235,11 @@ void TableWidget::selectDefaultColumns()
             iSelect = iContain;
         }
     }
-    ui->comboBox_cols_x->setCurrentIndex(iSelect);
+    selectXCol(iSelect);
 
     // Select something else for y-axis
-
-    iSelect = (iSelect + 1) % ui->treeWidget_cols_y->topLevelItemCount();
-    ui->treeWidget_cols_y->setCurrentItem(
-                ui->treeWidget_cols_y->topLevelItem(iSelect));
+    iSelect = (iSelect + 1) % mat->colCount();
+    selectYCol(iSelect);
 }
 
 void TableWidget::onTableWidgetScrolled()
@@ -306,8 +316,21 @@ TableWidget::ColSelection TableWidget::getColumnsSelection()
 {
     ColSelection selection;
 
-    selection.xcols = {ui->comboBox_cols_x->currentIndex()};
-    selection.ycols = getTreeWidgetTopLevelItemSelection(ui->treeWidget_cols_y);
+    for (int i = 0; i < xColCheckBoxes.count(); i++) {
+        QCheckBox* cb = xColCheckBoxes.value(i);
+        if (cb->isChecked()) {
+            selection.xcols = {i};
+            // Only allow one x column to be selected
+            break;
+        }
+    }
+
+    for (int i = 0; i < yColCheckBoxes.count(); i++) {
+        QCheckBox* cb = yColCheckBoxes.value(i);
+        if (cb->isChecked()) {
+            selection.ycols.append(i);
+        }
+    }
 
     return selection;
 }
@@ -323,9 +346,19 @@ QList<int> TableWidget::getTreeWidgetTopLevelItemSelection(QTreeWidget* treeWidg
     return ret;
 }
 
-void TableWidget::updateWidgetsOnColumnSelectionChange()
+void TableWidget::selectXCol(int colIndex)
 {
-    updateButtonsEnabled();
+    QCheckBox* cb = xColCheckBoxes.value(colIndex);
+    if (cb) {
+        cb->setChecked(true);
+    }
+}
+
+void TableWidget::selectYCol(int colIndex)
+{
+    QCheckBox* cb = yColCheckBoxes.value(colIndex);
+    if (!cb) { return; }
+    cb->setChecked(true);
 }
 
 void TableWidget::setupColumnsTreeWidget()
@@ -338,26 +371,66 @@ void TableWidget::setupColumnsTreeWidget()
 
 void TableWidget::addColumnToPickerWidgets(QString heading)
 {
-    ui->comboBox_cols_x->addItem(heading);
     QTreeWidgetItem* item = new QTreeWidgetItem({heading});
     ui->treeWidget_cols_y->addTopLevelItem(item);
 
     QCheckBox* cbx = new QCheckBox();
     ui->treeWidget_cols_y->setItemWidget(item, 1, cbx);
+    connect(cbx, &QCheckBox::toggled, this, [=](bool checked) {
+        onXColCheckBoxToggled(cbx, checked);
+    });
     xColCheckBoxes.append(cbx);
 
     QCheckBox* cby = new QCheckBox();
     ui->treeWidget_cols_y->setItemWidget(item, 2, cby);
+    connect(cby, &QCheckBox::toggled, this, [=](bool checked) {
+        onYColCheckBoxToggled(cby, checked);
+    });
+
     yColCheckBoxes.append(cby);
+}
+
+void TableWidget::onXColCheckBoxToggled(QCheckBox* checkBox, bool checked)
+{
+    if (checked) {
+        // Ensure all other checkboxes are unchecked
+        for (int i = 0; i < xColCheckBoxes.count(); i++) {
+            QCheckBox* cb = xColCheckBoxes.value(i);
+            cb->setChecked(cb == checkBox);
+        }
+    }
+
+    updateButtonsEnabled();
+}
+
+void TableWidget::onYColCheckBoxToggled(QCheckBox* /*checkBox*/, bool /*checked*/)
+{
+    updateButtonsEnabled();
 }
 
 void TableWidget::updateButtonsEnabled()
 {
-    bool xsel = ui->comboBox_cols_x->currentIndex() >= 0;
-    bool ysel = ui->treeWidget_cols_y->selectedItems().count() > 0;
+    bool anyXChecked = false;
+    foreach (QCheckBox* cb, xColCheckBoxes) {
+        if (cb->isChecked()) {
+            anyXChecked = true;
+            break;
+        }
+    }
+    bool anyYChecked = false;
+    foreach (QCheckBox* cb, yColCheckBoxes) {
+        if (cb->isChecked()) {
+            anyYChecked = true;
+            break;
+        }
+    }
 
-    ui->toolButton_newPlot->setEnabled(xsel && ysel);
-    ui->pushButton_addToPlot->setEnabled(xsel && ysel && mAddToPlotButtonEnabled);
+    ui->toolButton_newPlot->setEnabled(anyXChecked && anyYChecked);
+    ui->pushButton_addToPlot->setEnabled(anyXChecked && anyYChecked
+                                         && mAddToPlotButtonEnabled);
+
+    ui->toolButton_check_all_selected_ycols->setEnabled(
+                ui->treeWidget_cols_y->selectedItems().count() > 1);
 }
 
 void TableWidget::setRange(RangePtr range)
@@ -389,6 +462,9 @@ void TableWidget::emitPlot(bool newPlot, bool stacked)
 void TableWidget::emitMapPlot(bool newPlot)
 {
     ColSelection selection = getColumnsSelection();
+
+    if (selection.xcols.isEmpty()) { return; }
+    if (selection.ycols.isEmpty()) { return; }
 
     Range range = getRange();
     if (range.size() == 0) { return; }
@@ -534,7 +610,22 @@ void TableWidget::on_pushButton_addToPlot_clicked()
 
 void TableWidget::on_treeWidget_cols_y_itemSelectionChanged()
 {
-    updateWidgetsOnColumnSelectionChange();
+    updateButtonsEnabled();
+
+    // Select corresponding columns in table widget
+    ui->tableWidget->blockSignals(true);
+
+    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols_y->selectedItems();
+    ui->tableWidget->clearSelection();
+    foreach (QTreeWidgetItem* item, selectedItems) {
+        int colIndex = ui->treeWidget_cols_y->indexOfTopLevelItem(item);
+        QTableWidgetSelectionRange range(0, colIndex,
+                                         ui->tableWidget->rowCount() -1,
+                                         colIndex);
+        ui->tableWidget->setRangeSelected(range, true);
+    }
+
+    ui->tableWidget->blockSignals(false);
 }
 
 void TableWidget::on_comboBox_range_currentIndexChanged(int index)
@@ -596,28 +687,10 @@ void TableWidget::on_pushButton_deriveNewColumn_clicked()
     mDeriveColumnDialog.show(mCsv, col);
 }
 
-void TableWidget::on_toolButton_x_format_clicked()
-{
-    int colIndex = ui->comboBox_cols_x->currentIndex();
-    if (colIndex < 0) { return; }
-
-    if (!mCsv) { return; }
-    mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
-                       mCsv->matrix->dataColumn(colIndex).mid(0, 10));
-}
-
 void TableWidget::setupFormatDialog()
 {
     connect(&mFormatDialog, &ValueFormatDialog::setFormat,
             this, &TableWidget::onColumnFormatSet);
-}
-
-void TableWidget::updateXColFormatDisplay()
-{
-    int colIndex = ui->comboBox_cols_x->currentIndex();
-    QString text;
-    text = mColFormatMap.value(colIndex).toString();
-    ui->lineEdit_x_format->setText(text);
 }
 
 void TableWidget::onColumnFormatSet(int colIndex, ValueFormat format)
@@ -625,13 +698,7 @@ void TableWidget::onColumnFormatSet(int colIndex, ValueFormat format)
     mColFormatMap.insert(colIndex, format);
     mColUpdateCount.insert(colIndex, mColUpdateCount.value(colIndex) + 1);
 
-    updateXColFormatDisplay();
     loadVisibleRows();
-}
-
-void TableWidget::on_comboBox_cols_x_currentIndexChanged(int /*index*/)
-{
-    updateXColFormatDisplay();
 }
 
 void TableWidget::on_pushButton_setColumnFormat_clicked()
@@ -648,7 +715,8 @@ void TableWidget::on_pushButton_setColumnFormat_clicked()
     // of rows from the selection start.
     int firstRow = range.topRow();
 
-    mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
+    mFormatDialog.show(mCsv->matrix->heading(colIndex), colIndex,
+                       mColFormatMap.value(colIndex),
                        mCsv->matrix->dataColumn(colIndex).mid(firstRow, 10));
 }
 
@@ -686,5 +754,54 @@ void TableWidget::on_lineEdit_filterTreeWidgetCols_textChanged(const QString &te
             item->setHidden(!foundAllTerms);
         }
     }
+}
+
+void TableWidget::on_pushButton_clearYColSelection_clicked()
+{
+    foreach (QCheckBox* cb, yColCheckBoxes) {
+        cb->setChecked(false);
+    }
+}
+
+void TableWidget::on_toolButton_check_all_selected_ycols_clicked()
+{
+    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols_y->selectedItems();
+    bool allChecked = true;
+    QList<int> selectedIndexes;
+    // Determine whether all selected rows are checked
+    foreach (QTreeWidgetItem* item, selectedItems) {
+        int index = ui->treeWidget_cols_y->indexOfTopLevelItem(item);
+        selectedIndexes.append(index);
+        QCheckBox* cb = yColCheckBoxes.value(index);
+        if (cb) {
+            if (!cb->isChecked()) {
+                allChecked = false;
+            }
+        }
+    }
+    // If all are checked, uncheck all. Otherwise, check all.
+    foreach (int index, selectedIndexes) {
+        QCheckBox* cb = yColCheckBoxes.value(index);
+        if (cb) {
+            cb->setChecked(!allChecked);
+        }
+    }
+}
+
+void TableWidget::on_tableWidget_itemSelectionChanged()
+{
+    // Select corresponding column items in columns tree widget
+    ui->treeWidget_cols_y->blockSignals(true);
+
+    QList<int> selectedCols = selectedTableWidgetColumns();
+    ui->treeWidget_cols_y->clearSelection();
+    foreach (int colIndex, selectedCols) {
+        QTreeWidgetItem* item = ui->treeWidget_cols_y->topLevelItem(colIndex);
+        if (item) {
+            item->setSelected(true);
+        }
+    }
+
+    ui->treeWidget_cols_y->blockSignals(false);
 }
 

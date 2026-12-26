@@ -19,7 +19,8 @@ public:
     explicit ValueFormatDialog(QWidget *parent = nullptr);
     ~ValueFormatDialog();
 
-    void show(int colIndex, ValueFormat format, QVector<double> sampleValues);
+    void show(QString colName, int colIndex, ValueFormat format,
+              QVector<double> sampleValues);
 
 signals:
     void setFormat(int colIndex, ValueFormat format);

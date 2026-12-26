@@ -44,5 +44,6 @@
         <file alias="crosshair_hline_on">crosshair_hline_on.png</file>
         <file alias="crosshair_vline_off">crosshair_vline_off.png</file>
         <file alias="crosshair_vline_on">crosshair_vline_on.png</file>
+        <file alias="check_all_selected">check_all_selected.png</file>
     </qresource>
 </RCC>

@@ -16,9 +16,11 @@ ValueFormatDialog::~ValueFormatDialog()
     delete ui;
 }
 
-void ValueFormatDialog::show(int colIndex, ValueFormat format,
+void ValueFormatDialog::show(QString colName, int colIndex, ValueFormat format,
                              QVector<double> sampleValues)
 {
+    ui->label_colName->setText(colName);
+
     mSampleValues = sampleValues;
     mColIndex = colIndex;
 

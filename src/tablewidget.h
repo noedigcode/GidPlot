@@ -62,7 +62,7 @@ private:
     void updateTableWidgetFromCsv();
     void loadVisibleRows();
     void loadRows(int from, int to);
-    void selectDefaultColumns();
+    QList<int> selectedTableWidgetColumns();
 private slots:
     void onTableWidgetScrolled();
 
@@ -79,13 +79,20 @@ private:
     };
     ColSelection getColumnsSelection();
     QList<int> getTreeWidgetTopLevelItemSelection(QTreeWidget* treeWidget);
-    void updateWidgetsOnColumnSelectionChange();
+
+    void selectXCol(int colIndex);
+    void selectYCol(int colIndex);
 
     QList<QCheckBox*> xColCheckBoxes;
     QList<QCheckBox*> yColCheckBoxes;
     void setupColumnsTreeWidget();
     void addColumnToPickerWidgets(QString heading);
+    void checkDefaultColumns();
+private slots:
+    void onXColCheckBoxToggled(QCheckBox* checkBox, bool checked);
+    void onYColCheckBoxToggled(QCheckBox* checkBox, bool checked);
 
+private:
     bool mAddToPlotButtonEnabled = true;
     void updateButtonsEnabled();
 
@@ -117,7 +124,6 @@ private:
     void setupDeriveColumnDialog();
 private slots:
     void onNewColumnAdded(int index);
-    void on_toolButton_x_format_clicked();
 
     // Column format
 private:
@@ -125,7 +131,6 @@ private:
     QMap<int, ValueFormat> mColFormatMap;
     QMap<int, int> mColUpdateCount;
     void setupFormatDialog();
-    void updateXColFormatDisplay();
 private slots:
     void onColumnFormatSet(int colIndex, ValueFormat format);
 
@@ -147,9 +152,11 @@ private slots:
     void on_action_Logic_Stacked_Plot_triggered();
     void on_action_Map_Plot_triggered();
     void on_pushButton_deriveNewColumn_clicked();
-    void on_comboBox_cols_x_currentIndexChanged(int index);
     void on_pushButton_setColumnFormat_clicked();
     void on_lineEdit_filterTreeWidgetCols_textChanged(const QString &text);
+    void on_pushButton_clearYColSelection_clicked();
+    void on_toolButton_check_all_selected_ycols_clicked();
+    void on_tableWidget_itemSelectionChanged();
 };
 
 #endif // TABLEWIDGET_H

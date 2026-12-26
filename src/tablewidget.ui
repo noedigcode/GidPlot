@@ -81,46 +81,9 @@
         <string>Plot</string>
        </attribute>
        <layout class="QVBoxLayout" name="verticalLayout">
-        <item>
-         <widget class="QGroupBox" name="groupBox_3">
-          <property name="title">
-           <string>X-axis (or Longitude)</string>
-          </property>
-          <layout class="QVBoxLayout" name="verticalLayout_5">
-           <item>
-            <widget class="QComboBox" name="comboBox_cols_x"/>
-           </item>
-           <item>
-            <layout class="QHBoxLayout" name="horizontalLayout_4">
-             <property name="topMargin">
-              <number>0</number>
-             </property>
-             <item>
-              <widget class="QLabel" name="label_5">
-               <property name="text">
-                <string>Format:</string>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QLineEdit" name="lineEdit_x_format">
-               <property name="readOnly">
-                <bool>true</bool>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QToolButton" name="toolButton_x_format">
-               <property name="text">
-                <string>...</string>
-               </property>
-              </widget>
-             </item>
-            </layout>
-           </item>
-          </layout>
-         </widget>
-        </item>
+        <property name="spacing">
+         <number>15</number>
+        </property>
         <item>
          <widget class="QGroupBox" name="groupBox_2">
           <property name="minimumSize">
@@ -190,55 +153,78 @@
          </layout>
         </item>
         <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_3">
-          <property name="topMargin">
-           <number>0</number>
+         <widget class="QGroupBox" name="groupBox_4">
+          <property name="title">
+           <string>Choose Columns</string>
           </property>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_filterTreeWidgetCols">
-            <property name="placeholderText">
-             <string>Filter columns</string>
-            </property>
-            <property name="clearButtonEnabled">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="pushButton_clearYColSelection">
-            <property name="text">
-             <string>Clear Y/Lat</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <widget class="QTreeWidget" name="treeWidget_cols_y">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Minimum" vsizetype="Expanding">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-          <property name="selectionMode">
-           <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
-          </property>
-          <column>
-           <property name="text">
-            <string notr="true">Column</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>X/Lon</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>Y/Lat</string>
-           </property>
-          </column>
+          <layout class="QVBoxLayout" name="verticalLayout_7">
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_3">
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <item>
+              <widget class="QLineEdit" name="lineEdit_filterTreeWidgetCols">
+               <property name="placeholderText">
+                <string>Filter columns</string>
+               </property>
+               <property name="clearButtonEnabled">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pushButton_clearYColSelection">
+               <property name="text">
+                <string>Clear Y/Lat</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QToolButton" name="toolButton_check_all_selected_ycols">
+               <property name="toolTip">
+                <string>Check/uncheck Y/Lat for all selected columns</string>
+               </property>
+               <property name="text">
+                <string>...</string>
+               </property>
+               <property name="icon">
+                <iconset resource="../images/images.qrc">
+                 <normaloff>:/check_all_selected</normaloff>:/check_all_selected</iconset>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTreeWidget" name="treeWidget_cols_y">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Minimum" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="selectionMode">
+              <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
+             </property>
+             <column>
+              <property name="text">
+               <string notr="true">Column</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>X/Lon</string>
+              </property>
+             </column>
+             <column>
+              <property name="text">
+               <string>Y/Lat</string>
+              </property>
+             </column>
+            </widget>
+           </item>
+          </layout>
          </widget>
         </item>
        </layout>
