@@ -197,7 +197,7 @@
             </layout>
            </item>
            <item>
-            <widget class="QTreeWidget" name="treeWidget_cols_y">
+            <widget class="QTreeWidget" name="treeWidget_cols">
              <property name="sizePolicy">
               <sizepolicy hsizetype="Minimum" vsizetype="Expanding">
                <horstretch>0</horstretch>

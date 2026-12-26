@@ -145,7 +145,7 @@ private slots:
     void on_toolButton_errors_total_prev_clicked();
     void on_toolButton_errors_total_next_clicked();
     void on_pushButton_addToPlot_clicked();
-    void on_treeWidget_cols_y_itemSelectionChanged();
+    void on_treeWidget_cols_itemSelectionChanged();
     void on_comboBox_range_currentIndexChanged(int index);
     void on_lineEdit_range_textEdited(const QString &arg1);
     void on_action_New_Plot_triggered();

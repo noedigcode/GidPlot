@@ -52,7 +52,7 @@ TableWidget::TableWidget(QWidget *parent) :
     setupColumnsTreeWidget();
 
     ui->lineEdit_filterTreeWidgetCols->installEventFilter(this);
-    ui->treeWidget_cols_y->installEventFilter(this);
+    ui->treeWidget_cols->installEventFilter(this);
 }
 
 TableWidget::~TableWidget()
@@ -363,26 +363,26 @@ void TableWidget::selectYCol(int colIndex)
 
 void TableWidget::setupColumnsTreeWidget()
 {
-    ui->treeWidget_cols_y->header()->setStretchLastSection(false);
-    ui->treeWidget_cols_y->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    ui->treeWidget_cols_y->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    ui->treeWidget_cols_y->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    ui->treeWidget_cols->header()->setStretchLastSection(false);
+    ui->treeWidget_cols->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    ui->treeWidget_cols->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    ui->treeWidget_cols->header()->setSectionResizeMode(0, QHeaderView::Stretch);
 }
 
 void TableWidget::addColumnToPickerWidgets(QString heading)
 {
     QTreeWidgetItem* item = new QTreeWidgetItem({heading});
-    ui->treeWidget_cols_y->addTopLevelItem(item);
+    ui->treeWidget_cols->addTopLevelItem(item);
 
     QCheckBox* cbx = new QCheckBox();
-    ui->treeWidget_cols_y->setItemWidget(item, 1, cbx);
+    ui->treeWidget_cols->setItemWidget(item, 1, cbx);
     connect(cbx, &QCheckBox::toggled, this, [=](bool checked) {
         onXColCheckBoxToggled(cbx, checked);
     });
     xColCheckBoxes.append(cbx);
 
     QCheckBox* cby = new QCheckBox();
-    ui->treeWidget_cols_y->setItemWidget(item, 2, cby);
+    ui->treeWidget_cols->setItemWidget(item, 2, cby);
     connect(cby, &QCheckBox::toggled, this, [=](bool checked) {
         onYColCheckBoxToggled(cby, checked);
     });
@@ -430,7 +430,7 @@ void TableWidget::updateButtonsEnabled()
                                          && mAddToPlotButtonEnabled);
 
     ui->toolButton_check_all_selected_ycols->setEnabled(
-                ui->treeWidget_cols_y->selectedItems().count() > 1);
+                ui->treeWidget_cols->selectedItems().count() > 1);
 }
 
 void TableWidget::setRange(RangePtr range)
@@ -488,7 +488,7 @@ bool TableWidget::eventFilter(QObject *watched, QEvent *event)
                 ui->lineEdit_filterTreeWidgetCols->setText("");
                 ui->lineEdit_filterTreeWidgetCols->setFocus();
                 return true;
-            } else if (watched == ui->treeWidget_cols_y) {
+            } else if (watched == ui->treeWidget_cols) {
                 ui->lineEdit_filterTreeWidgetCols->setText("");
                 ui->lineEdit_filterTreeWidgetCols->setFocus();
                 return true;
@@ -608,17 +608,17 @@ void TableWidget::on_pushButton_addToPlot_clicked()
     emitPlot(false, false);
 }
 
-void TableWidget::on_treeWidget_cols_y_itemSelectionChanged()
+void TableWidget::on_treeWidget_cols_itemSelectionChanged()
 {
     updateButtonsEnabled();
 
     // Select corresponding columns in table widget
     ui->tableWidget->blockSignals(true);
 
-    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols_y->selectedItems();
+    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols->selectedItems();
     ui->tableWidget->clearSelection();
     foreach (QTreeWidgetItem* item, selectedItems) {
-        int colIndex = ui->treeWidget_cols_y->indexOfTopLevelItem(item);
+        int colIndex = ui->treeWidget_cols->indexOfTopLevelItem(item);
         QTableWidgetSelectionRange range(0, colIndex,
                                          ui->tableWidget->rowCount() -1,
                                          colIndex);
@@ -738,8 +738,8 @@ void TableWidget::on_lineEdit_filterTreeWidgetCols_textChanged(const QString &te
     QString simplifiedText = text.toLower().trimmed().simplified();
     bool showAll = simplifiedText.isEmpty();
     QStringList terms = simplifiedText.split(" ");
-    for (int i = 0; i < ui->treeWidget_cols_y->topLevelItemCount(); i++) {
-        QTreeWidgetItem* item = ui->treeWidget_cols_y->topLevelItem(i);
+    for (int i = 0; i < ui->treeWidget_cols->topLevelItemCount(); i++) {
+        QTreeWidgetItem* item = ui->treeWidget_cols->topLevelItem(i);
         if (showAll) {
             item->setHidden(false);
         } else {
@@ -765,12 +765,12 @@ void TableWidget::on_pushButton_clearYColSelection_clicked()
 
 void TableWidget::on_toolButton_check_all_selected_ycols_clicked()
 {
-    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols_y->selectedItems();
+    QList<QTreeWidgetItem*> selectedItems = ui->treeWidget_cols->selectedItems();
     bool allChecked = true;
     QList<int> selectedIndexes;
     // Determine whether all selected rows are checked
     foreach (QTreeWidgetItem* item, selectedItems) {
-        int index = ui->treeWidget_cols_y->indexOfTopLevelItem(item);
+        int index = ui->treeWidget_cols->indexOfTopLevelItem(item);
         selectedIndexes.append(index);
         QCheckBox* cb = yColCheckBoxes.value(index);
         if (cb) {
@@ -791,17 +791,17 @@ void TableWidget::on_toolButton_check_all_selected_ycols_clicked()
 void TableWidget::on_tableWidget_itemSelectionChanged()
 {
     // Select corresponding column items in columns tree widget
-    ui->treeWidget_cols_y->blockSignals(true);
+    ui->treeWidget_cols->blockSignals(true);
 
     QList<int> selectedCols = selectedTableWidgetColumns();
-    ui->treeWidget_cols_y->clearSelection();
+    ui->treeWidget_cols->clearSelection();
     foreach (int colIndex, selectedCols) {
-        QTreeWidgetItem* item = ui->treeWidget_cols_y->topLevelItem(colIndex);
+        QTreeWidgetItem* item = ui->treeWidget_cols->topLevelItem(colIndex);
         if (item) {
             item->setSelected(true);
         }
     }
 
-    ui->treeWidget_cols_y->blockSignals(false);
+    ui->treeWidget_cols->blockSignals(false);
 }
 
