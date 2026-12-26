@@ -23,6 +23,7 @@
 
 #include <QTimer>
 
+#include <QElapsedTimer>
 #include <functional>
 
 class Utils
@@ -35,6 +36,27 @@ public:
         // loop.
         QTimer::singleShot(0, context, func);
     }
+
+    class Timer {
+    public:
+        Timer(std::function<void(QString, qint64)> callback) : callback(callback)
+        {
+
+        }
+        void start()
+        {
+            timer.start();
+        }
+        void lap(QString msg)
+        {
+            if (callback) {
+                callback(msg, timer.elapsed());
+            }
+            timer.start();
+        }
+        QElapsedTimer timer;
+        std::function<void(QString, qint64)> callback;
+    };
 
     enum Match {NoMatch, ExactMatch, ContainsMatch};
     static Match looksLikeTimeTitle(QString text)

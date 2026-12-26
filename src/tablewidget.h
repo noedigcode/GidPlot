@@ -51,9 +51,86 @@ signals:
               QMap<int, ValueFormat> colFormats, Range range, bool stacked);
     void mapPlot(bool newPlot, int ixcol, int iycol, Range range);
 
+private:
+    Ui::TableWidget *ui;
+
+    CsvPtr mCsv;
+
+    // Table
+private:
+    void setupTableWidget();
+    void updateTableWidgetFromCsv();
+    void loadVisibleRows();
+    void loadRows(int from, int to);
+    void selectDefaultColumns();
+private slots:
+    void onTableWidgetScrolled();
+
+private:
+    enum ErrorType {All, ValueError, ExcessCols, InsufCols};
+    void showNextError(ErrorType errorType, bool nextNotPrev);
+
+    // Columns tree widget
+private:
+    struct ColSelection
+    {
+        QList<int> xcols;
+        QList<int> ycols;
+    };
+    ColSelection getColumnsSelection();
+    QList<int> getTreeWidgetTopLevelItemSelection(QTreeWidget* treeWidget);
+    void updateWidgetsOnColumnSelectionChange();
+
+    QList<QCheckBox*> xColCheckBoxes;
+    QList<QCheckBox*> yColCheckBoxes;
+    void setupColumnsTreeWidget();
+    void addColumnToPickerWidgets(QString heading);
+
+    bool mAddToPlotButtonEnabled = true;
+    void updateButtonsEnabled();
+
+    void emitPlot(bool newPlot, bool stacked);
+    void emitMapPlot(bool newPlot);
+
+    bool firstShow = true;
+    void showEvent(QShowEvent *event);
+    void resizeEvent(QResizeEvent* event);
+    bool eventFilter(QObject *watched, QEvent *event);
+
+    // Ranges
+private:
+    void setupRangeComboBox();
+    void updateRangesFromCsv();
+    QMap<int, RangePtr> comboBoxRangeMap;
+    int comboBoxAllIndex = 0;
+    int comboBoxCustomIndex = 1;
+    Range allRange;
+    void addRangeToComboBoxAndMap(RangePtr range);
+    void setRange(RangePtr range);
+    Range getRange();
 private slots:
     void onRangeAdded(RangePtr range);
 
+    // Derive columns
+private:
+    DeriveColumnDialog mDeriveColumnDialog;
+    void setupDeriveColumnDialog();
+private slots:
+    void onNewColumnAdded(int index);
+    void on_toolButton_x_format_clicked();
+
+    // Column format
+private:
+    ValueFormatDialog mFormatDialog;
+    QMap<int, ValueFormat> mColFormatMap;
+    QMap<int, int> mColUpdateCount;
+    void setupFormatDialog();
+    void updateXColFormatDisplay();
+private slots:
+    void onColumnFormatSet(int colIndex, ValueFormat format);
+
+    // General widget slots
+private slots:
     void on_toolButton_errors_value_prev_clicked();
     void on_toolButton_errors_value_next_clicked();
     void on_toolButton_errors_insufCols_prev_clicked();
@@ -64,76 +141,15 @@ private slots:
     void on_toolButton_errors_total_next_clicked();
     void on_pushButton_addToPlot_clicked();
     void on_treeWidget_cols_y_itemSelectionChanged();
-
     void on_comboBox_range_currentIndexChanged(int index);
-
     void on_lineEdit_range_textEdited(const QString &arg1);
-
     void on_action_New_Plot_triggered();
-
     void on_action_Logic_Stacked_Plot_triggered();
-
     void on_action_Map_Plot_triggered();
-
     void on_pushButton_deriveNewColumn_clicked();
-
-private:
-    Ui::TableWidget *ui;
-
-    CsvPtr mCsv;
-
-    void loadVisibleRows();
-    void loadRows(int from, int to);
-    void selectDefaultColumns();
-
-    enum ErrorType {All, ValueError, ExcessCols, InsufCols};
-    void showNextError(ErrorType errorType, bool nextNotPrev);
-
-    struct ColSelection
-    {
-        QList<int> xcols;
-        QList<int> ycols;
-    };
-    ColSelection getColumnsSelection();
-    QList<int> getTreeWidgetTopLevelItemSelection(QTreeWidget* treeWidget);
-    void updateWidgetsOnColumnSelectionChange();
-
-    bool mAddToPlotButtonEnabled = true;
-    void updateButtonsEnabled();
-
-    void setRange(RangePtr range);
-
-    void emitPlot(bool newPlot, bool stacked);
-    void emitMapPlot(bool newPlot);
-
-    void resizeEvent(QResizeEvent* event);
-
-    void setupRangeComboBox();
-    QMap<int, RangePtr> comboBoxRangeMap;
-    int comboBoxAllIndex = 0;
-    int comboBoxCustomIndex = 1;
-    Range allRange;
-    void addRangeToComboBoxAndMap(RangePtr range);
-    Range getRange();
-
-private:
-    DeriveColumnDialog mDeriveColumnDialog;
-    void setupDeriveColumnDialog();
-private slots:
-    void onNewColumnAdded(int index);
-    void on_toolButton_x_format_clicked();
-
-private:
-    ValueFormatDialog mFormatDialog;
-    QMap<int, ValueFormat> mColFormatMap;
-    QMap<int, int> mColUpdateCount;
-    void setupFormatDialog();
-    void updateXColFormatDisplay();
-private slots:
-    void onColumnFormatSet(int colIndex, ValueFormat format);
-
     void on_comboBox_cols_x_currentIndexChanged(int index);
     void on_pushButton_setColumnFormat_clicked();
+    void on_lineEdit_filterTreeWidgetCols_textChanged(const QString &text);
 };
 
 #endif // TABLEWIDGET_H

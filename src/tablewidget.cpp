@@ -33,8 +33,10 @@ TableWidget::TableWidget(QWidget *parent) :
 {
     ui->setupUi(this);
 
+    setupTableWidget();
     setupDeriveColumnDialog();
     setupFormatDialog();
+    setupRangeComboBox();
 
     ui->tabWidget->setCurrentWidget(ui->tab_plot);
     updateButtonsEnabled();
@@ -46,6 +48,11 @@ TableWidget::TableWidget(QWidget *parent) :
     menu->addAction(ui->action_Map_Plot);
     ui->toolButton_newPlot->setMenu(menu);
     ui->toolButton_newPlot->setDefaultAction(ui->action_New_Plot);
+
+    setupColumnsTreeWidget();
+
+    ui->lineEdit_filterTreeWidgetCols->installEventFilter(this);
+    ui->treeWidget_cols_y->installEventFilter(this);
 }
 
 TableWidget::~TableWidget()
@@ -61,28 +68,17 @@ void TableWidget::setData(CsvPtr csv)
 
     // Fill column picker widgets
     foreach (QString heading, mat->getHeadingsForExistingColumns()) {
-        ui->comboBox_cols_x->addItem(heading);
-        ui->treeWidget_cols_y->addTopLevelItem(new QTreeWidgetItem({heading}));
+        addColumnToPickerWidgets(heading);
     }
     selectDefaultColumns();
 
-    // Create table widget
-    QTableWidget* w = ui->tableWidget;
-    connect(w->verticalScrollBar(), &QScrollBar::valueChanged,
-            this, [=](int /*value*/)
-    {
-        loadVisibleRows();
-    });
-
-    w->setRowCount(mat->rowCount());
-    w->setColumnCount(mat->colCount());
-
-    // Set headings
-    w->setHorizontalHeaderLabels(mat->getHeadingsForExistingColumns());
-
+    // Update table widget
+    updateTableWidgetFromCsv();
     loadVisibleRows();
 
-    // Update info in GUI
+    updateRangesFromCsv();
+
+    // Update dataset/file info in GUI
 
     ui->lineEdit_filename->setText(csv->fileInfo.filename);
     ui->label_loadtime->setText(QString("Loaded in %1 s")
@@ -100,14 +96,37 @@ void TableWidget::setData(CsvPtr csv)
                                          .arg(mat->excessColsErrorCount()));
     ui->label_errors_insufCols->setText(QString("%1 insufficient column errors")
                                         .arg(mat->insufficientColsErrorCount()));
-
-    setupRangeComboBox();
 }
 
 void TableWidget::setAddToPlotButtonEnabled(bool enabled)
 {
     mAddToPlotButtonEnabled = enabled;
     updateButtonsEnabled();
+}
+
+void TableWidget::setupTableWidget()
+{
+    connect(ui->tableWidget->verticalScrollBar(), &QScrollBar::valueChanged,
+            this, &TableWidget::onTableWidgetScrolled);
+}
+
+void TableWidget::updateTableWidgetFromCsv()
+{
+    if (!mCsv) { return; }
+    MatrixPtr mat = mCsv->matrix;
+
+    QTableWidget* w = ui->tableWidget;
+
+    // If the table already contains a lot of cells, it could take quite long
+    // when calling setRowCount()/setColumnCount().
+    // Instead, it's faster to just set rows and columns to zero first, then
+    // start again by setting the desired counts.
+    w->setRowCount(0);
+    w->setColumnCount(0);
+
+    w->setRowCount(mat->rowCount());
+    w->setColumnCount(mat->colCount());
+    w->setHorizontalHeaderLabels(mat->getHeadingsForExistingColumns());
 }
 
 void TableWidget::onRangeAdded(RangePtr range)
@@ -213,6 +232,11 @@ void TableWidget::selectDefaultColumns()
                 ui->treeWidget_cols_y->topLevelItem(iSelect));
 }
 
+void TableWidget::onTableWidgetScrolled()
+{
+    loadVisibleRows();
+}
+
 void TableWidget::showNextError(ErrorType errorType, bool nextNotPrev)
 {
     if (!mCsv) { return; }
@@ -304,6 +328,29 @@ void TableWidget::updateWidgetsOnColumnSelectionChange()
     updateButtonsEnabled();
 }
 
+void TableWidget::setupColumnsTreeWidget()
+{
+    ui->treeWidget_cols_y->header()->setStretchLastSection(false);
+    ui->treeWidget_cols_y->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    ui->treeWidget_cols_y->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    ui->treeWidget_cols_y->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+}
+
+void TableWidget::addColumnToPickerWidgets(QString heading)
+{
+    ui->comboBox_cols_x->addItem(heading);
+    QTreeWidgetItem* item = new QTreeWidgetItem({heading});
+    ui->treeWidget_cols_y->addTopLevelItem(item);
+
+    QCheckBox* cbx = new QCheckBox();
+    ui->treeWidget_cols_y->setItemWidget(item, 1, cbx);
+    xColCheckBoxes.append(cbx);
+
+    QCheckBox* cby = new QCheckBox();
+    ui->treeWidget_cols_y->setItemWidget(item, 2, cby);
+    yColCheckBoxes.append(cby);
+}
+
 void TableWidget::updateButtonsEnabled()
 {
     bool xsel = ui->comboBox_cols_x->currentIndex() >= 0;
@@ -356,12 +403,31 @@ void TableWidget::resizeEvent(QResizeEvent* event)
     loadVisibleRows();
 }
 
+bool TableWidget::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::KeyPress) {
+        QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
+        if (keyEvent->key() == Qt::Key_Escape) {
+            if (watched == ui->lineEdit_filterTreeWidgetCols) {
+                ui->lineEdit_filterTreeWidgetCols->setText("");
+                ui->lineEdit_filterTreeWidgetCols->setFocus();
+                return true;
+            } else if (watched == ui->treeWidget_cols_y) {
+                ui->lineEdit_filterTreeWidgetCols->setText("");
+                ui->lineEdit_filterTreeWidgetCols->setFocus();
+                return true;
+            }
+        }
+    }
+
+    return QWidget::eventFilter(watched, event);
+}
+
 void TableWidget::setupRangeComboBox()
 {
     connect(mCsv.data(), &Csv::rangeAdded, this, &TableWidget::onRangeAdded);
 
     // Special "All" item
-    allRange = mCsv->allRange();
     comboBoxAllIndex = ui->comboBox_range->count();
     ui->comboBox_range->addItem("All");
 
@@ -370,6 +436,15 @@ void TableWidget::setupRangeComboBox()
     ui->comboBox_range->addItem("Custom");
 
     ui->comboBox_range->setCurrentIndex(comboBoxAllIndex);
+}
+
+void TableWidget::updateRangesFromCsv()
+{
+    allRange = mCsv->allRange();
+
+    // Refresh combo box selection in case the selected range changed
+    on_comboBox_range_currentIndexChanged(
+                ui->comboBox_range->currentIndex());
 }
 
 void TableWidget::addRangeToComboBoxAndMap(RangePtr range)
@@ -406,16 +481,10 @@ void TableWidget::onNewColumnAdded(int index)
     if (!mCsv) { return; }
     MatrixPtr mat = mCsv->matrix;
 
-    QString heading = mat->heading(index);
-    ui->comboBox_cols_x->addItem(heading);
-    ui->treeWidget_cols_y->addTopLevelItem(new QTreeWidgetItem({heading}));
-
-    // Table widget
-    QTableWidget* w = ui->tableWidget;
-    w->setColumnCount(mat->colCount());
-    w->setHorizontalHeaderLabels(mat->getHeadingsForExistingColumns());
-
+    addColumnToPickerWidgets(mat->heading(index));
+    updateTableWidgetFromCsv();
     loadVisibleRows();
+    updateRangesFromCsv();
 }
 
 void TableWidget::on_toolButton_errors_value_prev_clicked()
@@ -581,5 +650,41 @@ void TableWidget::on_pushButton_setColumnFormat_clicked()
 
     mFormatDialog.show(colIndex, mColFormatMap.value(colIndex),
                        mCsv->matrix->dataColumn(colIndex).mid(firstRow, 10));
+}
+
+void TableWidget::showEvent(QShowEvent* /*event*/)
+{
+    if (firstShow) {
+        firstShow = false;
+        Utils::callLater(this, [=](){
+            float w = ui->splitter->width();
+            int right = w / 5.0;
+            int left = w - right;
+            ui->splitter->setSizes({left, right});
+        });
+    }
+}
+
+void TableWidget::on_lineEdit_filterTreeWidgetCols_textChanged(const QString &text)
+{
+    QString simplifiedText = text.toLower().trimmed().simplified();
+    bool showAll = simplifiedText.isEmpty();
+    QStringList terms = simplifiedText.split(" ");
+    for (int i = 0; i < ui->treeWidget_cols_y->topLevelItemCount(); i++) {
+        QTreeWidgetItem* item = ui->treeWidget_cols_y->topLevelItem(i);
+        if (showAll) {
+            item->setHidden(false);
+        } else {
+            QString itemText = item->text(0).toLower();
+            bool foundAllTerms = true;
+            foreach (QString term, terms) {
+                if (!itemText.contains(term)) {
+                    foundAllTerms = false;
+                    break;
+                }
+            }
+            item->setHidden(!foundAllTerms);
+        }
+    }
 }
 
